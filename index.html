@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Noto+Sans+JP:wght@900&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
 <style>
-/* 1カラム。KV＝送信→成約の旅程、まずここ（入力の抜け）、担当者ランキング（人数が多くても縦に伸びすぎない表）、日別、ステージ表。 */
+/* 1カラム。KV＝返信数を主役に＋送信→成約の旅程、まずここ（入力の抜け）、担当者ランキング（人数が多くても縦に伸びすぎない表）、日別、ステージ表。 */
 :root {
   --bg: #f3f6fb; --surface: #ffffff; --ink: #101a38; --muted: #5b6886; --line: #dde4f0;
   --navy: #031147; --head: #0b1d5c; --sky: #2f86d6; --sky-soft: #e6f0fb;
@@ -86,13 +86,18 @@ h1 span { display: inline-block; }
 .kv-head { position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 24px; }
 .kv-copy { display: grid; gap: 8px; min-width: 0; }
 .kv-eyebrow { font: 700 12px var(--font-num); letter-spacing: .2em; color: var(--hero-yellow); }
-.kv-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-family: var(--font-brand); font-weight: 900; }
-.kv-big .n { font-family: var(--font-num); font-weight: 700; font-size: clamp(46px, 9vw, 76px); line-height: .95; font-variant-numeric: tabular-nums; }
-.kv-big .n.y { color: var(--hero-yellow); text-shadow: 0 0 26px rgba(253,200,5,.35); }
-.kv-big .u { font-size: clamp(16px, 2.6vw, 22px); display: inline-block; transform: skewX(-12deg); }
-.kv-big .arrow { font-family: var(--font-num); font-size: 26px; color: var(--hero-muted); margin-inline: 4px; }
+/* 返信数を主役に（大きく）、その先の数字は小さく添える */
+.kv-lead { margin: 2px 0 -4px; font-size: clamp(14px, 2.2vw, 17px); font-weight: 800; color: var(--hero-ink); letter-spacing: .02em; }
+.kv-big { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-family: var(--font-brand); font-weight: 900; }
+.kv-big .n { font-family: var(--font-num); font-weight: 800; font-size: clamp(84px, 17vw, 144px); line-height: .9; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.kv-big .n.y { color: var(--hero-yellow); text-shadow: 0 0 34px rgba(253,200,5,.38); }
+.kv-big .u { font-size: clamp(20px, 3.4vw, 30px); display: inline-block; transform: skewX(-12deg); }
 .kv-sub { margin: 0; color: var(--hero-muted); font-size: 14px; }
 .kv-sub b { color: var(--hero-ink); font-family: var(--font-num); font-size: 16px; }
+.kv-mini { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.kv-mini li { display: inline-flex; align-items: baseline; gap: 5px; padding: 4px 11px; border-radius: 999px; background: rgba(3,17,71,.45); border: 1px solid var(--hero-line); font-size: 12px; font-weight: 700; color: var(--hero-muted); }
+.kv-mini li b { font: 700 15px var(--font-num); color: var(--hero-ink); font-variant-numeric: tabular-nums; }
+.kv-mini .ar { padding: 0; border: 0; background: none; font: 700 12px var(--font-num); opacity: .7; }
 .filters { position: relative; display: grid; gap: 8px; justify-items: end; }
 .seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 12px; background: rgba(3,17,71,.55); border: 1px solid var(--hero-line); }
 .seg button { border: 0; background: transparent; color: var(--hero-muted); padding: 5px 12px; border-radius: 9px; font-weight: 700; font-size: 13px; cursor: pointer; }
@@ -109,9 +114,9 @@ h1 span { display: inline-block; }
 .stop:last-child::before { right: 50%; }
 .stop .dot { position: relative; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--hero-bg1); border: 2px solid var(--hero-muted); font: 700 13px var(--font-num); }
 .stop.on .dot { border-color: var(--hero-yellow); }
-.stop.last .dot { background: var(--hero-yellow); border-color: var(--hero-yellow); color: #031147; }
-.stop .cnt { font: 700 30px/1.1 var(--font-num); font-variant-numeric: tabular-nums; margin-top: 6px; }
-.stop.last .cnt { color: var(--hero-yellow); }
+.stop.hero .dot { background: var(--hero-yellow); border-color: var(--hero-yellow); color: #031147; }
+.stop .cnt { font: 700 19px/1.1 var(--font-num); font-variant-numeric: tabular-nums; margin-top: 6px; }
+.stop.hero .cnt { color: var(--hero-yellow); font-size: 24px; }
 .stop.zero .cnt { color: var(--hero-muted); }
 .stop .lbl { font-size: 12.5px; font-weight: 700; color: var(--hero-muted); line-height: 1.3; }
 .stop .rate { position: absolute; z-index: 2; top: 15px; left: 0; transform: translate(-50%, -50%); padding: 1px 7px; border-radius: 999px; background: var(--hero-bg2); border: 1px solid var(--hero-line); font: 700 11.5px var(--font-num); color: var(--hero-yellow); white-space: nowrap; }
@@ -351,8 +356,10 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
     <div class="kv-head">
       <div class="kv-copy">
         <div class="kv-eyebrow" id="kvScope">ALL · 全員</div>
-        <h2 class="kv-big" id="kvTitle"><span class="n" id="kvSent">0</span><span class="u">通送って</span><span class="arrow">→</span><span class="u" id="kvEndLabel">返信</span><span class="n y" id="kvDeal">0</span><span class="u">件</span></h2>
+        <p class="kv-lead">もらった返信</p>
+        <h2 class="kv-big" id="kvTitle"><span class="n y" id="kvReply">0</span><span class="u">件</span></h2>
         <p class="kv-sub" id="kvSub"></p>
+        <ul class="kv-mini" id="kvMini" aria-label="返信から先の件数"></ul>
       </div>
       <div class="filters">
         <div class="seg" role="group" aria-label="期間" id="segPeriod">
@@ -599,18 +606,19 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
   // ===== 描画 =====
   function renderKV(c) {
     $('kvScope').textContent = (S.period === 'all' ? 'ALL' : 'LAST ' + S.period + ' DAYS') + ' · ' + (S.who || '全員');
-    $('kvSent').textContent = fmt(c.sent);
-    // 成約が1件でも出たら成約数、それまでは返信数を表示
-    var showDeal = c.deal > 0;
-    $('kvEndLabel').textContent = showDeal ? '成約' : '返信';
-    $('kvDeal').textContent = fmt(showDeal ? c.deal : c.reply);
+    // 返信数をドーンと主役に。面談・成約はその下に小さく添える
+    $('kvReply').textContent = fmt(c.reply);
     $('kvSub').innerHTML = c.sent
-      ? '返信率 <b>' + pct(c.reply, c.sent) + '</b>　一次面談 <b>' + fmt(c.first) + '</b>件' + (c.first ? '（約<b>' + fmt(Math.round(c.sent / c.first)) + '</b>通で1件）' : '')
+      ? '<b>' + fmt(c.sent) + '</b>通送って・返信率 <b>' + pct(c.reply, c.sent) + '</b>'
       : 'この条件ではまだ送信がありません';
+    var mini = [['面談希望', c.cl], ['一次面談', c.first], ['二次面談', c.second], ['成約', c.deal]];
+    $('kvMini').innerHTML = mini.map(function (m, i) {
+      return (i ? '<li class="ar" aria-hidden="true">→</li>' : '') + '<li>' + m[0] + ' <b>' + fmt(m[1]) + '</b>件</li>';
+    }).join('');
     $('route').innerHTML = STAGES.map(function (s, i) {
       var v = c[s.key], prev = i ? c[STAGES[i - 1].key] : null;
       var rate = i ? pct(v, prev, 0) : '';
-      var cls = 'stop' + (v ? ' on' : ' zero') + (i === STAGES.length - 1 ? ' last' : '');
+      var cls = 'stop' + (v ? ' on' : ' zero') + (s.key === 'reply' ? ' hero' : '');
       return '<li class="' + cls + '">' + (i ? '<span class="rate" title="' + esc(s.rateName) + '">' + rate + '</span>' : '') +
         '<span class="dot">' + (i + 1) + '</span><span class="cnt">' + fmt(v) + '</span><span class="lbl">' + esc(s.label) + '</span>' +
         (i ? '<span class="rate m">' + rate + '</span><span class="all">送信比 ' + pct(v, c.sent) + '</span>' : '<span class="all">起点</span>') + '</li>';
