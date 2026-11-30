@@ -87,9 +87,11 @@ h1 span { display: inline-block; }
 .kv-copy { display: grid; gap: 8px; min-width: 0; }
 .kv-eyebrow { font: 700 12px var(--font-num); letter-spacing: .2em; color: var(--hero-yellow); }
 /* 返信数を主役に（大きく）、その先の数字は小さく添える */
-.kv-lead { margin: 2px 0 -4px; font-size: clamp(14px, 2.2vw, 17px); font-weight: 800; color: var(--hero-ink); letter-spacing: .02em; }
+.kv-lead { display: none; margin: 2px 0 -4px; font-size: clamp(14px, 2.2vw, 17px); font-weight: 800; color: var(--hero-ink); letter-spacing: .02em; }
 .kv-big { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-family: var(--font-brand); font-weight: 900; }
-.kv-big .n { font-family: var(--font-num); font-weight: 800; font-size: clamp(84px, 17vw, 144px); line-height: .9; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.kv-big .n { font-family: var(--font-num); font-weight: 800; font-size: clamp(54px, 11vw, 100px); line-height: .9; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.kv-big .arrow { font-family: var(--font-num); font-size: clamp(22px, 3.6vw, 32px); color: var(--hero-muted); margin-inline: 4px; }
+.kv-big .kvg { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .kv-big .n.y { color: var(--hero-yellow); text-shadow: 0 0 34px rgba(253,200,5,.38); }
 .kv-big .u { font-size: clamp(20px, 3.4vw, 30px); display: inline-block; transform: skewX(-12deg); }
 .kv-sub { margin: 0; color: var(--hero-muted); font-size: 14px; }
@@ -356,8 +358,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
     <div class="kv-head">
       <div class="kv-copy">
         <div class="kv-eyebrow" id="kvScope">ALL · 全員</div>
-        <p class="kv-lead">もらった返信</p>
-        <h2 class="kv-big" id="kvTitle"><span class="n y" id="kvReply">0</span><span class="u">件</span></h2>
+                <h2 class="kv-big" id="kvTitle"><span class="kvg"><span class="n" id="kvSent">0</span><span class="u">通送って</span></span><span class="arrow">→</span><span class="kvg"><span class="u">返信</span><span class="n y" id="kvReply">0</span><span class="u">件</span></span></h2>
         <p class="kv-sub" id="kvSub"></p>
         <ul class="kv-mini" id="kvMini" aria-label="返信から先の件数"></ul>
       </div>
@@ -606,10 +607,11 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
   // ===== 描画 =====
   function renderKV(c) {
     $('kvScope').textContent = (S.period === 'all' ? 'ALL' : 'LAST ' + S.period + ' DAYS') + ' · ' + (S.who || '全員');
-    // 返信数をドーンと主役に。面談・成約はその下に小さく添える
+    // 送信数と返信数をドーンと主役に。面談・成約はその下に小さく添える
+    $('kvSent').textContent = fmt(c.sent);
     $('kvReply').textContent = fmt(c.reply);
     $('kvSub').innerHTML = c.sent
-      ? '<b>' + fmt(c.sent) + '</b>通送って・返信率 <b>' + pct(c.reply, c.sent) + '</b>'
+      ? '返信率 <b>' + pct(c.reply, c.sent) + '</b>（約<b>' + fmt(Math.round(c.sent / Math.max(c.reply, 1))) + '</b>通に1件）'
       : 'この条件ではまだ送信がありません';
     var mini = [['面談希望', c.cl], ['一次面談', c.first], ['二次面談', c.second], ['成約', c.deal]];
     $('kvMini').innerHTML = mini.map(function (m, i) {
