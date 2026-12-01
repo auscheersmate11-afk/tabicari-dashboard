@@ -422,6 +422,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
         <label class="plan-goal">目標の成約
           <span class="stepper"><button type="button" id="planMinus" aria-label="1件減らす">−</button><input type="number" id="planGoal" min="1" max="99" value="3" inputmode="numeric" aria-label="目標の成約件数"><button type="button" id="planPlus" aria-label="1件増やす">＋</button></span>件
         </label>
+        <div class="rk-tools" style="margin:0"><div class="seg2" role="group" aria-label="二次面談の数え方" id="planMode"><button type="button" data-v="hope">二次は「希望」で数える</button><button type="button" data-v="done">一次・二次とも「実施」で数える</button></div></div>
       </div>
       <p class="plan-lead" id="planLead"></p>
       <ol class="ladder" id="planLadder"></ol>
@@ -702,7 +703,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
 
   // ===== 目標から逆算（全期間・全員の転換率で、目標の成約に必要な各ステージの件数） =====
   var PLAN_FEW = 10;   // この件数より少ない段は「目安」
-  var PLAN = { goal: 3 };
+  var PLAN = { goal: 3, mode: 'hope' };   // hope＝二次は希望まで進んだ人で数える（セールス逆算と同じ）／done＝リストの二次面談実施で数える
   try { var pg = +localStorage.getItem('tc-shared-plan-goal'); if (pg >= 1 && pg <= 99) PLAN.goal = pg; } catch (e) {}
   function setPlanGoal(v) {
     v = Math.max(1, Math.min(99, Math.round(+v) || 1)); PLAN.goal = v;
@@ -716,6 +717,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
     .then(function (j) { PLAN_EXTRA_N2 = (j && j.tabi && j.tabi.extra && +j.tabi.extra.n2) || 0; renderPlan(); }).catch(function () {});
   function renderPlan() {
     var g = PLAN.goal; $('planGoal').value = g;
+    Array.prototype.forEach.call($('planMode').children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === PLAN.mode)); });
     var c = count(S.rows.filter(function (r) { return r.sent; }));
     if (!c.deal) {
       $('planLead').innerHTML = 'まだ成約の実績がないので逆算できません。成約が1件入ると表示されます。';
@@ -728,8 +730,10 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
       { k: 'reply', l: '返信', v: c.reply, b: c.sent, rn: '返信率' },
       { k: 'cl', l: '面談希望', v: c.cl, b: c.reply, rn: '面談希望率' },
       { k: 'fix', l: '日程確定', v: c.fix, b: c.cl, rn: '日程確定率' },
-      { k: 'first', l: '一次面談', v: c.first, b: c.fix, rn: '一次実施率' },
-      { k: 'second', l: '二次面談', v: adv2, b: c.first, rn: '二次へ進む率', hint: '二次希望を含む' },
+      { k: 'first', l: '一次面談実施', v: c.first, b: c.fix, rn: '一次実施率' },
+      PLAN.mode === 'done'
+        ? { k: 'second', l: '二次面談実施', v: n2, b: c.first, rn: '二次実施率', hint: ex2 ? '未記入' + ex2 + '件を含む' : '' }
+        : { k: 'cl2', l: '二次面談希望', v: adv2, b: c.first, rn: '二次希望率' },
       { k: 'deal', l: '成約', v: c.deal, b: n2, rn: '成約率', hint: ex2 ? '二次実施' + n2 + '件（未記入' + ex2 + '件を含む）から' : '' }
     ];
     var ok = P.every(function (x, i) { return !i || (x.v > 0 && x.b > 0); });
@@ -754,6 +758,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
     }).join('');
     var t = new Date(), last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(), left = last - t.getDate() + 1;
     $('planNote').innerHTML = '転換率は共有顧客リストのこれまで全部（' + fmt(c.sent) + '通）から計算しています（セールス逆算ページと同じ数え方）。月の切り替えや担当者の選択には左右されません。' +
+      (PLAN.mode === 'done' ? '「実施」で数えると、二次の日程待ちやリスト未記入の人が入らないぶん、必要な数は多めに出ます。' : '「希望」で数えると、二次を希望した人はそのまま二次面談をする見込みで出しています。') +
       '今月の残り' + left + '日で送るなら、チーム全体で1日 約' + fmt(Math.ceil(shown[0] / left)) + '通です。' +
       (few ? '「目安」の段は実績がまだ少ないので、数字がぶれやすいです。' : '');
   }
@@ -1136,6 +1141,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
   $('sheetLink').href = SHEET_URL;
   $('reload').onclick = load;
   $('segPeriod').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S.period = b.dataset.v; render(); });
+  $('planMode').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { PLAN.mode = b.dataset.v; renderPlan(); } });
   $('planMinus').onclick = function () { setPlanGoal(PLAN.goal - 1); };
   $('planPlus').onclick = function () { setPlanGoal(PLAN.goal + 1); };
   $('planGoal').addEventListener('change', function () { setPlanGoal(this.value); });
