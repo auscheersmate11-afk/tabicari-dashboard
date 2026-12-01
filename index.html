@@ -156,6 +156,36 @@ h1 span { display: inline-block; }
 .tile .v span { font: 700 13px var(--font-jp); color: var(--muted); margin-left: 3px; }
 .tile .d { font-size: 12px; color: var(--muted); }
 .tile .d b { font-family: var(--font-num); color: var(--ink); }
+/* 目標から逆算 */
+.plan { display: grid; gap: 16px; }
+.plan-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; }
+.plan-goal { display: inline-flex; align-items: center; gap: 10px; font-weight: 900; color: var(--head); }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.stepper button { width: 38px; height: 40px; border: 0; background: var(--sky-soft); color: var(--head); font: 700 20px/1 var(--font-num); cursor: pointer; }
+.stepper button:hover { background: var(--yellow-soft); }
+.stepper input { width: 58px; height: 40px; border: 0; text-align: center; font: 700 24px var(--font-num); background: transparent; color: var(--head); -moz-appearance: textfield; }
+.stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.plan-lead { margin: 0; font-size: 15.5px; color: var(--ink); }
+.plan-lead b { font: 700 1.25em var(--font-num); color: var(--head); padding: 0 2px; }
+.plan-lead .hl { background: linear-gradient(transparent 62%, var(--yellow-soft) 62%); }
+.ladder { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+.ladder li { position: relative; display: grid; gap: 2px; align-content: start; padding: 12px 10px 10px; border-radius: 12px; background: var(--sky-soft); min-width: 0; }
+.ladder li.first { background: var(--navy); color: #fff; }
+.ladder li.first .lb, .ladder li.first .cv { color: rgba(255,255,255,.75); }
+.ladder li.first .nv { color: var(--yellow); }
+.ladder li.goal { background: var(--yellow); color: #031147; }
+.ladder li.goal .lb, .ladder li.goal .cv, .ladder li.goal .nv { color: #031147; }
+.ladder .lb { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ladder .nv { font: 700 26px/1.1 var(--font-num); color: var(--head); font-variant-numeric: tabular-nums; }
+.ladder .nv span { font: 700 11.5px var(--font-jp); margin-left: 2px; }
+.ladder .cv { font-size: 11px; color: var(--muted); line-height: 1.4; }
+.ladder .cv b { font-family: var(--font-num); }
+.ladder .est { display: inline-block; margin-top: 3px; padding: 0 6px; border-radius: 6px; background: var(--warn-soft); color: var(--warn); font-size: 10.5px; font-weight: 700; justify-self: start; }
+.plan-note { margin: 0; font-size: 12px; color: var(--muted); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ladder li.first { background: #1b2b5c; } }
+:root[data-theme="dark"] .ladder li.first { background: #1b2b5c; }
+@media (max-width: 960px) { .ladder { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ladder .nv { font-size: 23px; } }
 
 /* まずここ */
 .fix { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 16px; align-items: start; }
@@ -363,9 +393,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
         <ul class="kv-mini" id="kvMini" aria-label="返信から先の件数"></ul>
       </div>
       <div class="filters">
-        <div class="seg" role="group" aria-label="期間" id="segPeriod">
-          <button type="button" data-v="all">全期間</button><button type="button" data-v="30">30日</button><button type="button" data-v="14">14日</button><button type="button" data-v="7">7日</button>
-        </div>
+        <div class="seg" role="group" aria-label="月" id="segPeriod"></div>
         <label class="who-pick">担当者 <select id="whoSel"><option value="">全員</option></select></label>
       </div>
     </div>
@@ -381,6 +409,24 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
     </div>
     <div class="tiles" id="tiles"></div>
     <div class="card fix" id="fix"></div>
+  </section>
+
+  <section class="sec" aria-labelledby="planH">
+    <div class="sec-h">
+      <span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></span>
+      <h2 id="planH">目標から逆算</h2>
+      <span class="scope" id="planScope">これまでの実績（全期間・全員）から</span>
+    </div>
+    <div class="card plan">
+      <div class="plan-top">
+        <label class="plan-goal">目標の成約
+          <span class="stepper"><button type="button" id="planMinus" aria-label="1件減らす">−</button><input type="number" id="planGoal" min="1" max="99" value="3" inputmode="numeric" aria-label="目標の成約件数"><button type="button" id="planPlus" aria-label="1件増やす">＋</button></span>件
+        </label>
+      </div>
+      <p class="plan-lead" id="planLead"></p>
+      <ol class="ladder" id="planLadder"></ol>
+      <p class="plan-note" id="planNote"></p>
+    </div>
   </section>
 
   <section class="sec" aria-labelledby="ctbH">
@@ -573,12 +619,22 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
   }
 
   // ===== 状態 =====
-  var S = { rows: [], period: 'all', who: '', sortKey: 'sent', sortDir: -1, q: '', showAll: false, demo: false };
+  var S = { rows: [], period: curMonth(), who: '', sortKey: 'sent', sortDir: -1, q: '', showAll: false, demo: false };
   // みんなへの貢献（Discord）。個別専用ページと同じ me/community.json（~/cm-discord-archive/tabi_community.py が毎朝作る）
   var COMM_URL = 'me/community.json';
   var CT = { data: null, err: false, mode: 'all', sort: 'pt', burst: false, lastWho: null };   // burst＝次の描画で表彰台を盛り上げる
-  try { var saved = JSON.parse(localStorage.getItem('tc-shared-dash') || '{}'); if (saved.period) S.period = saved.period; } catch (e) {}
-  function save() { try { localStorage.setItem('tc-shared-dash', JSON.stringify({ period: S.period })); } catch (e) {} }
+  // 月ごとの表示（初期は今月）。period は 'YYYY-MM' か 'all'。その月に「送った」DMで数える（返信・面談・成約もその月に送った分から）
+  function curMonth() { var t = new Date(); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2); }
+  function monthEnd(ym) { var d = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0); return ym + '-' + ('0' + d.getDate()).slice(-2); }
+  function monthJa(ym) { return (+ym.slice(5, 7)) + '月'; }
+  function monthList() {
+    var set = {}; set[curMonth()] = 1;
+    S.rows.forEach(function (r) { if (r.sent && r.date) set[r.date.slice(0, 7)] = 1; });
+    var ms = Object.keys(set).sort().reverse();
+    var yrs = {}; ms.forEach(function (m) { yrs[m.slice(0, 4)] = 1; });
+    return { list: ms, multiYear: Object.keys(yrs).length > 1 };
+  }
+  function monthBtnLabel(ym, multiYear) { return (multiYear ? ym.slice(2, 4) + '年' : '') + monthJa(ym); }
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -589,8 +645,9 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
 
   function inPeriod(r) {
     if (S.period === 'all') return true;
-    return r.date && r.date >= minus(+S.period) && r.date <= todayStr();
+    return !!r.date && r.date.slice(0, 7) === S.period;
   }
+  function periodJa() { return S.period === 'all' ? '全期間' : (S.period.slice(0, 4) !== curMonth().slice(0, 4) ? S.period.slice(0, 4) + '年' : '') + monthJa(S.period) + (S.period === curMonth() ? '（今月）' : ''); }
   function scoped(whoToo) {
     return S.rows.filter(function (r) { return r.sent && inPeriod(r) && (!whoToo || !S.who || r.who === S.who); });
   }
@@ -601,12 +658,13 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
     return c;
   }
   function scopeLabel() {
-    return (S.period === 'all' ? '全期間' : '直近' + S.period + '日') + '・' + (S.who || '全員');
+    return periodJa() + '・' + (S.who || '全員');
   }
 
   // ===== 描画 =====
   function renderKV(c) {
-    $('kvScope').textContent = (S.period === 'all' ? 'ALL' : 'LAST ' + S.period + ' DAYS') + ' · ' + (S.who || '全員');
+    var MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    $('kvScope').textContent = (S.period === 'all' ? 'ALL' : MON[+S.period.slice(5, 7) - 1] + ' ' + S.period.slice(0, 4)) + ' · ' + (S.who || '全員');
     // 送信数と返信数をドーンと主役に。面談・成約はその下に小さく添える
     $('kvSent').textContent = fmt(c.sent);
     $('kvReply').textContent = fmt(c.reply);
@@ -639,6 +697,43 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
     $('tiles').innerHTML = tiles.map(function (t) {
       return '<div class="card tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '<span>' + t[2] + '</span></div><div class="d">' + t[3] + '</div></div>';
     }).join('');
+  }
+
+  // ===== 目標から逆算（全期間・全員の転換率で、目標の成約に必要な各ステージの件数） =====
+  var PLAN_FEW = 10;   // この件数より少ない段は「目安」
+  var PLAN = { goal: 3 };
+  try { var pg = +localStorage.getItem('tc-shared-plan-goal'); if (pg >= 1 && pg <= 99) PLAN.goal = pg; } catch (e) {}
+  function setPlanGoal(v) {
+    v = Math.max(1, Math.min(99, Math.round(+v) || 1)); PLAN.goal = v;
+    try { localStorage.setItem('tc-shared-plan-goal', String(v)); } catch (e) {}
+    renderPlan();
+  }
+  function renderPlan() {
+    var g = PLAN.goal; $('planGoal').value = g;
+    var c = count(S.rows.filter(function (r) { return r.sent; }));
+    if (!c.deal) {
+      $('planLead').innerHTML = 'まだ成約の実績がないので逆算できません。成約が1件入ると表示されます。';
+      $('planLadder').innerHTML = ''; $('planNote').textContent = ''; return;
+    }
+    var need = {};
+    STAGES.forEach(function (s) { need[s.key] = s.key === 'deal' ? g : Math.ceil(g * c[s.key] / c.deal - 1e-9); });
+    var sentShown = need.sent >= 1000 ? Math.ceil(need.sent / 100) * 100 : need.sent;
+    var inner = STAGES.filter(function (s) { return s.key !== 'sent' && s.key !== 'deal'; }).map(function (s) { return s.label.replace('実施', '') + '<b>' + fmt(need[s.key]) + '</b>件'; });
+    $('planLead').innerHTML = '今のペースで<b>' + fmt(g) + '</b>成約を取るには、<span class="hl">DMが約<b>' + fmt(sentShown) + '</b>通</span>必要です。その内訳は、' + inner.join('、') + 'です。';
+    var few = false;
+    $('planLadder').innerHTML = STAGES.map(function (s, i) {
+      var v = s.key === 'sent' ? sentShown : need[s.key], prev = i ? STAGES[i - 1] : null;
+      var small = i && (c[s.key] < PLAN_FEW || c[prev.key] < PLAN_FEW);
+      if (small) few = true;
+      var cv = i ? s.rateName + ' <b>' + pct(c[s.key], c[prev.key], 0) + '</b><br>実績 ' + fmt(c[s.key]) + '/' + fmt(c[prev.key]) : 'ここからスタート';
+      return '<li class="' + (i === 0 ? 'first' : s.key === 'deal' ? 'goal' : '') + '"><span class="lb">' + NUMS[i] + ' ' + esc(s.label) + '</span>' +
+        '<span class="nv">' + (s.key === 'sent' && v >= 1000 ? '約' : '') + fmt(v) + '<span>' + (s.key === 'sent' ? '通' : '件') + '</span></span>' +
+        '<span class="cv">' + cv + '</span>' + (small ? '<span class="est">目安（実績' + PLAN_FEW + '件未満）</span>' : '') + '</li>';
+    }).join('');
+    var t = new Date(), last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(), left = last - t.getDate() + 1;
+    $('planNote').innerHTML = '転換率は共有顧客リストのこれまで全部（' + fmt(c.sent) + '通）から計算しています。月の切り替えや担当者の選択には左右されません。' +
+      '今月の残り' + left + '日で送るなら、チーム全体で1日 約' + fmt(Math.ceil(sentShown / left)) + '通です。' +
+      (few ? '「目安」の段は実績がまだ少ないので、数字がぶれやすいです。' : '');
   }
 
   function renderFix() {
@@ -680,7 +775,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
   }
 
   function renderRank(people, total) {
-    $('rkScope').textContent = S.period === 'all' ? '全期間' : '直近' + S.period + '日';
+    $('rkScope').textContent = periodJa();
     $('rkBadge').textContent = people.length;
     $('rkBadge').className = 'badge' + (people.length ? '' : ' zero');
     Array.prototype.forEach.call($('rkSort').children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.k === S.sortKey)); });
@@ -698,7 +793,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
       return '<th><button type="button" data-k="' + c[0] + '"' + s + '>' + c[1] + '</button></th>';
     }).join('') + '</tr></thead><tbody>';
     if (!people.length) {
-      html += '<tr class="tot"><td colspan="9" style="text-align:center;color:var(--muted);padding:24px">この期間の送信はまだありません</td></tr>';
+      html += '<tr class="tot"><td colspan="9" style="text-align:center;color:var(--muted);padding:24px">' + (S.period === 'all' ? 'この期間' : 'この月') + 'の送信はまだありません</td></tr>';
     }
     limited.forEach(function (p) {
       var r = p.rank;
@@ -727,13 +822,13 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
     var rows = scoped(true).filter(function (r) { return r.date; });
     $('dayScope').textContent = scopeLabel();
     var box = $('chart');
-    if (!rows.length) { box.innerHTML = '<div class="empty">日付の入った送信データがまだありません</div>'; return; }
+    if (!rows.length) { box.innerHTML = '<div class="empty">' + (S.period === 'all' ? '日付の入った送信データがまだありません' : 'この月の送信はまだありません') + '</div>'; return; }
     var by = {};
     rows.forEach(function (r) { var d = by[r.date] || (by[r.date] = { s: 0, r: 0 }); d.s++; if (r.st.reply) d.r++; });
     var dates = Object.keys(by).sort();
     // 期間内の日を埋める（最大60日）
-    var start = dates[0], end = S.period === 'all' ? dates[dates.length - 1] : todayStr();
-    if (S.period !== 'all') start = minus(+S.period);
+    var start = dates[0], end = dates[dates.length - 1];
+    if (S.period !== 'all') { start = S.period + '-01'; end = S.period === curMonth() ? todayStr() : monthEnd(S.period); }
     var days = [], t = new Date(start + 'T00:00:00'), e = new Date(end + 'T00:00:00');
     while (t <= e) { days.push(t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate())); t = new Date(t.getTime() + 86400000); }
     if (days.length > 60) days = days.slice(-60);
@@ -903,7 +998,11 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
   }
 
   function render() {
-    Array.prototype.forEach.call($('segPeriod').children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === S.period)); });
+    var ml = monthList();
+    if (S.period !== 'all' && ml.list.indexOf(S.period) < 0) S.period = curMonth();
+    $('segPeriod').innerHTML = ml.list.map(function (m) {
+      return '<button type="button" data-v="' + m + '" aria-pressed="' + (m === S.period) + '">' + monthBtnLabel(m, ml.multiYear) + '</button>';
+    }).join('') + '<button type="button" data-v="all" aria-pressed="' + (S.period === 'all') + '">全期間</button>';
     var people = peopleStats();
     var total = count(scoped(false));
     var c = count(scoped(true));
@@ -916,6 +1015,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
     renderKV(c);
     renderTiles(c, people);
     renderFix();
+    renderPlan();
     if (CT.lastWho !== S.who) renderContrib();   // 担当者の選択が変わったときだけ（読み込みのたびに表彰台を描き直さない）
     renderPace();
     renderRank(people, total);
@@ -1010,7 +1110,10 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
   // ===== 操作 =====
   $('sheetLink').href = SHEET_URL;
   $('reload').onclick = load;
-  $('segPeriod').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S.period = b.dataset.v; save(); render(); });
+  $('segPeriod').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S.period = b.dataset.v; render(); });
+  $('planMinus').onclick = function () { setPlanGoal(PLAN.goal - 1); };
+  $('planPlus').onclick = function () { setPlanGoal(PLAN.goal + 1); };
+  $('planGoal').addEventListener('change', function () { setPlanGoal(this.value); });
   $('whoSel').addEventListener('change', function () { S.who = this.value; render(); });
   function setSort(k) { if (S.sortKey === k) S.sortDir *= -1; else { S.sortKey = k; S.sortDir = -1; } render(); }
   $('rkSort').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setSort(b.dataset.k); });
