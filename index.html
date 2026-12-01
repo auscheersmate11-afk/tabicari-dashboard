@@ -678,7 +678,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
     }).join('');
     $('route').innerHTML = STAGES.map(function (s, i) {
       var v = c[s.key], prev = i ? c[STAGES[i - 1].key] : null;
-      var rate = i ? pct(v, prev, 0) : '';
+      var rate = i ? pct(v, prev) : '';
       var cls = 'stop' + (v ? ' on' : ' zero') + (s.key === 'reply' ? ' hero' : '');
       return '<li class="' + cls + '">' + (i ? '<span class="rate" title="' + esc(s.rateName) + '">' + rate + '</span>' : '') +
         '<span class="dot">' + (i + 1) + '</span><span class="cnt">' + fmt(v) + '</span><span class="lbl">' + esc(s.label) + '</span>' +
@@ -693,7 +693,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
       ['送信数', fmt(c.sent), '件', S.who ? '' : '送った担当者 <b>' + fmt(active) + '</b>人'],
       ['返信', fmt(c.reply), '件', '返信率 <b>' + pct(c.reply, c.sent) + '</b>'],
       ['一次面談', fmt(c.first), '件', '日程確定 <b>' + fmt(c.fix) + '</b>件・送信比 <b>' + pct(c.first, c.sent) + '</b>'],
-      ['成約', fmt(c.deal), '件', '送信→成約 <b>' + pct(c.deal, c.sent, 2) + '</b>']
+      ['成約', fmt(c.deal), '件', '送信→成約 <b>' + pct(c.deal, c.sent) + '</b>']
     ];
     $('tiles').innerHTML = tiles.map(function (t) {
       return '<div class="card tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '<span>' + t[2] + '</span></div><div class="d">' + t[3] + '</div></div>';
@@ -747,7 +747,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
     $('planLadder').innerHTML = P.map(function (x, i) {
       var small = i && (x.v < PLAN_FEW || x.b < PLAN_FEW);
       if (small) few = true;
-      var cv = i ? x.rn + ' <b>' + pct(Math.min(x.v, x.b), x.b, 0) + '</b><br>実績 ' + fmt(x.v) + '/' + fmt(x.b) + (x.hint ? '<br>' + esc(x.hint) : '') : 'ここからスタート';
+      var cv = i ? x.rn + ' <b>' + pct(Math.min(x.v, x.b), x.b) + '</b><br>実績 ' + fmt(x.v) + '/' + fmt(x.b) + (x.hint ? '<br>' + esc(x.hint) : '') : 'ここからスタート';
       return '<li class="' + (i === 0 ? 'first' : x.k === 'deal' ? 'goal' : '') + '"><span class="lb">' + NUMS[i] + ' ' + esc(x.l) + '</span>' +
         '<span class="nv">' + (i === 0 && shown[0] >= 1000 ? '約' : '') + fmt(shown[i]) + '<span>' + (x.u || '件') + '</span></span>' +
         '<span class="cv">' + cv + '</span>' + (small ? '<span class="est">目安（実績' + PLAN_FEW + '件未満）</span>' : '') + '</li>';
@@ -1092,7 +1092,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
         '<span class="nm"><i style="background:' + col[p.c] + '"></i><span>' + esc(p.name) + '</span></span>' +
         '<div class="bar"><span style="width:' + (p.sent / max * 100).toFixed(1) + '%;background:' + col[p.c] + ';animation-delay:' + d + 's"></span>' + (expect ? '<em style="left:' + (expect / max * 100).toFixed(1) + '%"></em>' : '') + '</div>' +
         '<span class="pt">' + fmt(p.sent) + '</span>' +
-        '<span class="pc p-' + p.c + '">' + (p.ratio == null ? '—' : Math.round(p.ratio * 100) + '%') + '</span></div>';
+        '<span class="pc p-' + p.c + '">' + (p.ratio == null ? '—' : (p.ratio * 100).toFixed(1) + '%') + '</span></div>';
     }).join('');
   }
 
