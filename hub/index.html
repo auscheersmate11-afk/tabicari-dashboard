@@ -142,6 +142,8 @@ main { flex: 1; min-height: 0; position: relative; }
     e.preventDefault(); show(PAGES[i].id, true); document.getElementById('tab-' + PAGES[i].id).focus();
   });
 
+  // GitHub Pages は10分ほどキャッシュされるので、埋め込みは毎回 ?v=時刻 を付けて最新の版を読む
+  function fresh(u) { return u + (u.indexOf('?') < 0 ? '?' : '&') + 'v=' + Date.now(); }
   var current = null;
   function show(id, push) {
     var p = PAGES.filter(function (x) { return x.id === id; })[0] || PAGES[0];
@@ -155,7 +157,7 @@ main { flex: 1; min-height: 0; position: relative; }
     // 開いたときに初めて読み込む（その後は切り替えても読み直さない）
     if (p.embed && !pane.firstChild) {
       var f = document.createElement('iframe');
-      f.src = p.url; f.title = p.label; f.loading = 'eager';
+      f.src = fresh(p.url); f.title = p.label; f.loading = 'eager';
       pane.appendChild(f);
     }
     openNew.href = p.url;
@@ -165,7 +167,7 @@ main { flex: 1; min-height: 0; position: relative; }
   }
   reload.addEventListener('click', function () {
     var f = document.querySelector('#pane-' + current + ' iframe');
-    if (f) f.src = f.src;
+    if (f) f.src = fresh(f.src.split('?')[0]);
   });
   window.addEventListener('hashchange', function () { show(location.hash.slice(1), false); });
 
