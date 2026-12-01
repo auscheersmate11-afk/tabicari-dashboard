@@ -499,7 +499,8 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
       <span class="scope" id="stgScope"></span>
     </div>
     <div class="card">
-      <div class="sub">遷移率＝ひとつ前のステージから進んだ割合。送信起点＝送信数に対する割合。右端は「何通送ると1件か」。</div>
+      <div class="rk-tools"><div class="seg2" role="group" aria-label="月" id="stgMonth"></div></div>
+      <div class="sub">遷移率＝ひとつ前のステージから進んだ割合。送信起点＝送信数に対する割合。右端は「何通送ると1件か」。月はその月に送ったDMで数えます（上の切り替えと連動）。</div>
       <div class="tbl-wrap"><table id="stgTbl"></table></div>
     </div>
   </section>
@@ -1022,9 +1023,11 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
   function render() {
     var ml = monthList();
     if (S.period !== 'all' && ml.list.indexOf(S.period) < 0) S.period = curMonth();
-    $('segPeriod').innerHTML = ml.list.map(function (m) {
+    var monthBtns = ml.list.map(function (m) {
       return '<button type="button" data-v="' + m + '" aria-pressed="' + (m === S.period) + '">' + monthBtnLabel(m, ml.multiYear) + '</button>';
     }).join('') + '<button type="button" data-v="all" aria-pressed="' + (S.period === 'all') + '">全期間</button>';
+    $('segPeriod').innerHTML = monthBtns;
+    $('stgMonth').innerHTML = monthBtns;
     var people = peopleStats();
     var total = count(scoped(false));
     var c = count(scoped(true));
@@ -1136,6 +1139,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
   $('planMinus').onclick = function () { setPlanGoal(PLAN.goal - 1); };
   $('planPlus').onclick = function () { setPlanGoal(PLAN.goal + 1); };
   $('planGoal').addEventListener('change', function () { setPlanGoal(this.value); });
+  $('stgMonth').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S.period = b.dataset.v; render(); });
   $('whoSel').addEventListener('change', function () { S.who = this.value; render(); });
   function setSort(k) { if (S.sortKey === k) S.sortDir *= -1; else { S.sortKey = k; S.sortDir = -1; } render(); }
   $('rkSort').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setSort(b.dataset.k); });
