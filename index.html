@@ -168,7 +168,7 @@ h1 span { display: inline-block; }
 .plan-lead { margin: 0; font-size: 15.5px; color: var(--ink); }
 .plan-lead b { font: 700 1.25em var(--font-num); color: var(--head); padding: 0 2px; }
 .plan-lead .hl { background: linear-gradient(transparent 62%, var(--yellow-soft) 62%); }
-.ladder { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+.ladder { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
 .ladder li { position: relative; display: grid; gap: 2px; align-content: start; padding: 12px 10px 10px; border-radius: 12px; background: var(--sky-soft); min-width: 0; }
 .ladder li.first { background: var(--navy); color: #fff; }
 .ladder li.first .lb, .ladder li.first .cv { color: rgba(255,255,255,.75); }
@@ -629,7 +629,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
   function monthJa(ym) { return (+ym.slice(5, 7)) + '月'; }
   function monthList() {
     var set = {}; set[curMonth()] = 1;
-    S.rows.forEach(function (r) { if (r.sent && r.date) set[r.date.slice(0, 7)] = 1; });
+    S.rows.forEach(function (r) { if (r.sent && r.date && r.date.slice(0, 7) <= curMonth()) set[r.date.slice(0, 7)] = 1; });   // 未来の日付（入力ミス）は月のボタンにしない
     var ms = Object.keys(set).sort().reverse();
     var yrs = {}; ms.forEach(function (m) { yrs[m.slice(0, 4)] = 1; });
     return { list: ms, multiYear: Object.keys(yrs).length > 1 };
@@ -708,6 +708,11 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
     try { localStorage.setItem('tc-shared-plan-goal', String(v)); } catch (e) {}
     renderPlan();
   }
+  // セールス逆算ページ（sales/）と同じ数え方：二次面談は「二次希望」まで進んだ人で見る（リストの二次面談実施は記入が遅れがち）、
+  // 二次の実施数には sales/data.json の tabi.extra.n2（リスト未記入の二次面談）を足す
+  var PLAN_EXTRA_N2 = 0;
+  fetch('sales/data.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); })
+    .then(function (j) { PLAN_EXTRA_N2 = (j && j.tabi && j.tabi.extra && +j.tabi.extra.n2) || 0; renderPlan(); }).catch(function () {});
   function renderPlan() {
     var g = PLAN.goal; $('planGoal').value = g;
     var c = count(S.rows.filter(function (r) { return r.sent; }));
@@ -715,24 +720,40 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
       $('planLead').innerHTML = 'まだ成約の実績がないので逆算できません。成約が1件入ると表示されます。';
       $('planLadder').innerHTML = ''; $('planNote').textContent = ''; return;
     }
-    var need = {};
-    STAGES.forEach(function (s) { need[s.key] = s.key === 'deal' ? g : Math.ceil(g * c[s.key] / c.deal - 1e-9); });
-    var sentShown = need.sent >= 1000 ? Math.ceil(need.sent / 100) * 100 : need.sent;
-    var inner = STAGES.filter(function (s) { return s.key !== 'sent' && s.key !== 'deal'; }).map(function (s) { return s.label.replace('実施', '') + '<b>' + fmt(need[s.key]) + '</b>件'; });
-    $('planLead').innerHTML = '今のペースで<b>' + fmt(g) + '</b>成約を取るには、<span class="hl">DMが約<b>' + fmt(sentShown) + '</b>通</span>必要です。その内訳は、' + inner.join('、') + 'です。';
+    var ex2 = S.demo ? 0 : PLAN_EXTRA_N2, n2 = c.second + ex2, adv2 = Math.max(c.cl2, n2);
+    // 段ごとの [ラベル, 実績の件数, 前の段の件数, 転換率の名前]
+    var P = [
+      { k: 'sent', l: '送信', u: '通', v: c.sent },
+      { k: 'reply', l: '返信', v: c.reply, b: c.sent, rn: '返信率' },
+      { k: 'cl', l: '面談希望', v: c.cl, b: c.reply, rn: '面談希望率' },
+      { k: 'fix', l: '日程確定', v: c.fix, b: c.cl, rn: '日程確定率' },
+      { k: 'first', l: '一次面談', v: c.first, b: c.fix, rn: '一次実施率' },
+      { k: 'second', l: '二次面談', v: adv2, b: c.first, rn: '二次へ進む率', hint: '二次希望を含む' },
+      { k: 'deal', l: '成約', v: c.deal, b: n2, rn: '成約率', hint: ex2 ? '二次実施' + n2 + '件（未記入' + ex2 + '件を含む）から' : '' }
+    ];
+    var ok = P.every(function (x, i) { return !i || (x.v > 0 && x.b > 0); });
+    var need = [], v = g;
+    for (var i = P.length - 1; i >= 0; i--) { need[i] = v; if (i) v = v / Math.min(1, P[i].v / P[i].b); }
+    var shown = need.map(function (x, i) { return i === P.length - 1 ? g : Math.ceil(x - 1e-9); });
+    if (shown[0] >= 1000) shown[0] = Math.ceil(need[0] / 100) * 100;
+    if (!ok) {
+      $('planLead').innerHTML = 'まだ実績がない段があるので逆算できません。';
+      $('planLadder').innerHTML = ''; $('planNote').textContent = ''; return;
+    }
+    var inner = P.slice(1, -1).map(function (x, i) { return x.l + '約<b>' + fmt(shown[i + 1]) + '</b>件'; });
+    $('planLead').innerHTML = '今のペースで<b>' + fmt(g) + '</b>成約を取るには、<span class="hl">DMが約<b>' + fmt(shown[0]) + '</b>通</span>必要です。その内訳は、' + inner.join('、') + 'です。';
     var few = false;
-    $('planLadder').innerHTML = STAGES.map(function (s, i) {
-      var v = s.key === 'sent' ? sentShown : need[s.key], prev = i ? STAGES[i - 1] : null;
-      var small = i && (c[s.key] < PLAN_FEW || c[prev.key] < PLAN_FEW);
+    $('planLadder').innerHTML = P.map(function (x, i) {
+      var small = i && (x.v < PLAN_FEW || x.b < PLAN_FEW);
       if (small) few = true;
-      var cv = i ? s.rateName + ' <b>' + pct(c[s.key], c[prev.key], 0) + '</b><br>実績 ' + fmt(c[s.key]) + '/' + fmt(c[prev.key]) : 'ここからスタート';
-      return '<li class="' + (i === 0 ? 'first' : s.key === 'deal' ? 'goal' : '') + '"><span class="lb">' + NUMS[i] + ' ' + esc(s.label) + '</span>' +
-        '<span class="nv">' + (s.key === 'sent' && v >= 1000 ? '約' : '') + fmt(v) + '<span>' + (s.key === 'sent' ? '通' : '件') + '</span></span>' +
+      var cv = i ? x.rn + ' <b>' + pct(Math.min(x.v, x.b), x.b, 0) + '</b><br>実績 ' + fmt(x.v) + '/' + fmt(x.b) + (x.hint ? '<br>' + esc(x.hint) : '') : 'ここからスタート';
+      return '<li class="' + (i === 0 ? 'first' : x.k === 'deal' ? 'goal' : '') + '"><span class="lb">' + NUMS[i] + ' ' + esc(x.l) + '</span>' +
+        '<span class="nv">' + (i === 0 && shown[0] >= 1000 ? '約' : '') + fmt(shown[i]) + '<span>' + (x.u || '件') + '</span></span>' +
         '<span class="cv">' + cv + '</span>' + (small ? '<span class="est">目安（実績' + PLAN_FEW + '件未満）</span>' : '') + '</li>';
     }).join('');
     var t = new Date(), last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(), left = last - t.getDate() + 1;
-    $('planNote').innerHTML = '転換率は共有顧客リストのこれまで全部（' + fmt(c.sent) + '通）から計算しています。月の切り替えや担当者の選択には左右されません。' +
-      '今月の残り' + left + '日で送るなら、チーム全体で1日 約' + fmt(Math.ceil(sentShown / left)) + '通です。' +
+    $('planNote').innerHTML = '転換率は共有顧客リストのこれまで全部（' + fmt(c.sent) + '通）から計算しています（セールス逆算ページと同じ数え方）。月の切り替えや担当者の選択には左右されません。' +
+      '今月の残り' + left + '日で送るなら、チーム全体で1日 約' + fmt(Math.ceil(shown[0] / left)) + '通です。' +
       (few ? '「目安」の段は実績がまだ少ないので、数字がぶれやすいです。' : '');
   }
 
@@ -743,6 +764,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
     var issues = [
       ['送信済なのに担当者が空', all.filter(function (r) { return r.sent && !r.who; })],
       ['送信済なのに日付が空', all.filter(function (r) { return r.sent && !r.date; })],
+      ['日付が未来になっている', all.filter(function (r) { return r.sent && r.date && r.date > todayStr(); })],
       ['送信済なのにユーザー名が空', all.filter(function (r) { return r.sent && !r.hasUser; })],
       ['未送信なのに返信以降が入っている', all.filter(function (r) { return !r.sent && STAGES.some(function (s) { return s.col && r.st[s.key]; }); })]
     ].filter(function (x) { return x[1].length; });
