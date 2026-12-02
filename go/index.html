@@ -180,6 +180,10 @@ main { padding: 14px 16px calc(96px + env(safe-area-inset-bottom)); max-width: 1
 .res { margin-top: 14px; display: grid; gap: 10px; }
 .res .big { font-size: 18px; font-weight: 900; }
 .lbl { font-size: 12px; font-weight: 700; color: var(--muted); margin: 4px 0 -4px; }
+.note.rule { margin-bottom: 12px; font-size: 13px; }
+#manualBox .note { margin-bottom: 12px; }
+#manualBox .x { float: right; border: 0; background: none; color: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; padding: 0 0 0 8px; }
+.wait { font-size: 13px; color: var(--muted); text-align: center; }
 
 /* ---- 文章（A〜D）の選び方 ---- */
 .seg-pick { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -276,6 +280,7 @@ table.msg th { font-size: 12px; color: var(--muted); font-weight: 700; }
           </div>
           <div class="meta" id="hMeta"></div>
         </div>
+        <div id="manualBox"></div>
         <div class="sec-h"><h2>DMを送る</h2><span class="hint">配られた人・おすすめ順</span></div>
         <div class="cards" id="cards"><div class="skel"></div><div class="skel"></div></div>
         <div id="doneBox"></div>
@@ -284,7 +289,8 @@ table.msg th { font-size: 12px; color: var(--muted); font-weight: 700; }
       <section id="v-find" hidden>
         <div class="panel">
           <h2>自分で見つけた人をチェック</h2>
-          <p class="lead">Instagramの<b>ユーザー名</b>を入れて「調べる」を押すと、もう誰かが送っていないか、すぐに分かります。</p>
+          <p class="lead">Instagramの<b>ユーザー名</b>か<b>プロフィールのURL</b>を貼ると、すぐ調べます。もう誰かが送っていないか・ほかの人に配られていないかが分かります。</p>
+          <div class="note y rule">自分で見つけた人は、<b>ここで調べる →「送った！」</b>で記入してね。共有顧客リストに<b>手で書くのはやめてください</b>（ほかの人と同じ人に送ってしまう原因になります）。</div>
           <div class="field"><div class="at"><span aria-hidden="true">@</span><input id="q" type="text" inputmode="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Instagramのユーザー名" placeholder="ユーザー名（例：tabi_hanako）"></div></div>
           <button class="btn go" id="checkBtn" type="button" style="width:100%;margin-top:10px">調べる</button>
           <div class="res" id="res"></div>
@@ -391,7 +397,7 @@ function render() {
   if (!D) return;
   $$('[data-who]').forEach(el => el.textContent = D.name + 'さん' + (D.test ? '（テスト）' : ''));
   $('#testbar').hidden = !D.test;
-  renderHero(); renderCards(); renderMe();
+  renderHero(); renderCards(); renderMe(); renderManual();
   const n = D.cards.filter(c => !hidden(c.id)).length;
   $$('[data-badge]').forEach(b => { b.hidden = !n; b.textContent = n; });
   saveCache();
@@ -433,6 +439,18 @@ function cardHtml(c) {
     '<div class="chips">' + chips + '</div>' + (c.why ? '<div class="why">' + esc(c.why) + '</div>' : '') + '</div></div>' +
     '<div class="stub' + (hot ? ' hot' : '') + '"><small>DEADLINE</small><b>' + (c.left <= 0 ? '今日' : c.left) + '</b><span>' + (c.left <= 0 ? 'まで' : '日後まで') + '</span></div></div>' +
     '<div class="acts">' + warn + acts + '</div></article>';
+}
+
+// 共有顧客リストに手で書いた行（毎時の見回りで見つかった分・直近7日）。2026-12-03 「さがす」経由に統一
+function renderManual() {
+  const box = $('#manualBox'), m = D && D.manual;
+  if (!m || !m.n) { box.innerHTML = ''; return; }
+  const sig = D.today + ':' + m.n;
+  if (ls.get('tg_manual_ok', '') === sig) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="note warn"><button class="x" type="button">わかった</button>⚠ この7日で、共有顧客リストに<b>手で書いた行が' + m.n + '件</b>ありました' +
+    (m.dup ? '（うち<b>' + m.dup + '件はほかの人と被り</b>）' : '') + '。<br>' + m.u.map(u => '@' + esc(u)).join('、') + (m.n > m.u.length ? ' など' : '') +
+    '<br>自分で見つけた人は、<b>「さがす」で調べる →「送った！」</b>で記入してください。手で書くと、ほかの人に配られている人と被ることがあります。</div>';
+  $('.x', box).onclick = () => { ls.set('tg_manual_ok', sig); box.innerHTML = ''; };
 }
 
 function renderCards() {
@@ -540,21 +558,77 @@ function openSkip(c, el) {
 }
 
 // ---- さがす ----
+// 貼られたURL（?igsh= など付き）や @ からユーザー名だけにする（サーバーの tgParseUser_ と同じ）
+function parseUser(q) {
+  const s = String(q || '').trim(), m = s.match(/instagram\.com\/([A-Za-z0-9_.]+)/i);
+  const u = (m ? m[1] : s.replace(/^\s*@/, '').split(/[\s?#/]/)[0]).toLowerCase().replace(/\.$/, '');
+  return /^(p|reel|reels|stories|explore|direct|accounts)$/.test(u) ? '' : u;
+}
+let findSeq = 0, findSlow = 0;
 function bindFind() {
   const run = async () => {
-    const q = $('#q').value.trim(); if (!q) { $('#q').focus(); return; }
-    const res = $('#res'); res.innerHTML = '<div class="skel" style="height:80px"></div>';
+    const q = parseUser($('#q').value); if (!q) { $('#q').focus(); return; }
+    $('#q').value = q;
+    const seq = ++findSeq, res = $('#res');
+    clearTimeout(findSlow);
+    if (sendQ().some(x => x.u === q)) { res.innerHTML = '<div class="note ok"><div class="big">記入中です</div>@' + esc(q) + ' は「送った！」を押したところです。</div>'; return; }
+    res.innerHTML = '<div class="skel" style="height:80px"></div><div class="wait">@' + esc(q) + ' を調べています…</div>';
+    findSlow = setTimeout(() => { const w = $('.wait', res); if (w && seq === findSeq) w.textContent = 'みんなのリストと照らし合わせています。あと少し…'; }, 3500);
     const j = await api('check', { q });
+    clearTimeout(findSlow);
+    if (seq !== findSeq) return;   // あとから別の人を調べた
     if (!j.ok) { res.innerHTML = '<div class="note warn">' + esc(errMsg(j)) + '</div>'; return; }
     showFind(j);
   };
   $('#checkBtn').onclick = run;
   $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
-  // 先頭の @ と空白は入れなくてよい（@ は欄の左に出している）
-  $('#q').addEventListener('input', e => { const v = e.target.value, n = v.replace(/^\s*@/, '').replace(/\s+/g, ''); if (n !== v) e.target.value = n; });
+  // 貼り付けたら、そのまま調べる（「調べる」を押さなくてよい）
+  $('#q').addEventListener('paste', () => setTimeout(run, 0));
+  // 先頭の @ と空白は入れなくてよい（@ は欄の左に出している）。URL はユーザー名にする
+  $('#q').addEventListener('input', e => { const v = e.target.value, n = /instagram\.com\//i.test(v) ? parseUser(v) : v.replace(/^\s*@/, '').replace(/\s+/g, ''); if (n !== v) e.target.value = n; });
 }
-function showFind(j) {
+let findRestored = false;
+function restoreFindOnce() { if (!findRestored && D) { findRestored = true; restoreFind(); } }
+
+// さがすの結果を端末に置く（Instagram から戻ったときにページが読み直されても、「送った！」まで続けられるように）
+const FIND_KEEP = 2 * 60 * 60 * 1000;
+function saveFind(st) { if (st) ls.set('tg_find', JSON.stringify(Object.assign({ t: Date.now(), k: KEY.slice(0, 6) }, st))); else ls.del('tg_find'); }
+function restoreFind() {
+  try {
+    const st = JSON.parse(ls.get('tg_find', '') || 'null');
+    if (!st || st.k !== KEY.slice(0, 6) || Date.now() - st.t > FIND_KEEP || !st.j) return;
+    $('#q').value = st.j.user || ''; showFind(st.j, st);
+  } catch (e) {}
+}
+
+// 「送った！」は待たせない：端末の送信待ちに入れて、すぐ「記入しました」にする。サーバーへは後ろで送る（届くまで何度でも）
+function sendQ() { try { return JSON.parse(ls.get('tg_sendq', '[]')) || []; } catch (e) { return []; } }
+function setSendQ(a) { if (a.length) ls.set('tg_sendq', JSON.stringify(a)); else ls.del('tg_sendq'); }
+function undoCount() { if (D) { D.stats.today = Math.max(0, D.stats.today - 1); D.stats.month = Math.max(0, D.stats.month - 1); D.stats.total = Math.max(0, D.stats.total - 1); render(); } }
+let qBusy = false;
+async function flushSendQ() {
+  if (DEMO) { setSendQ([]); return; }
+  if (qBusy || !KEY) return; qBusy = true;
+  try {
+    for (const it of sendQ()) {
+      const r = await api('addSelf', { q: it.u, msg: it.msg }, 3, true);
+      if (!r.ok && (r.error === 'net' || r.error === 'busy' || r.error === 'server')) break;   // また後で
+      setSendQ(sendQ().filter(x => x.u !== it.u));
+      if (r.ok && r.kind === 'ok') { if (D && r.todaySent) { D.stats.today = Math.max(r.todaySent, D.stats.today); saveCache(); } }
+      else if (r.ok && r.stopped) {
+        if (r.kind === 'mine') { undoCount(); continue; }   // もう自分の行がある（二重には書かない）
+        const why = r.kind === 'others' ? (r.by ? r.by + 'さんが' : 'ほかの人が') + '先に送っていました' : r.kind === 'assigned' ? 'ほかの人に配布中の相手でした' : '運営がもう送った相手でした';
+        showOver('⚠️', '@' + esc(it.u) + ' は記入しませんでした', '<p>' + esc(why) + '。共有顧客リストには書いていません（手で書かないでください）。</p>', 'OK');
+        undoCount();
+      } else { toast('@' + it.u + '：' + errMsg(r)); undoCount(); }
+    }
+  } finally { qBusy = false; }
+  if (sendQ().length) setTimeout(flushSendQ, 20000);
+}
+
+function showFind(j, st) {
   const res = $('#res'), u = j.user;
+  saveFind(['new', 'listed', 'excluded'].includes(j.kind) ? Object.assign({ j }, st && { L: st.L, name: st.name }) : null);
   const stop = (t, s) => '<div class="note warn"><div class="big">' + t + '</div>' + (s || '') + '</div><div class="hd">@' + esc(u) + '</div>';
   if (j.kind === 'mine') { res.innerHTML = '<div class="note ok"><div class="big">あなたが送信済みです</div>' + esc(j.date || '') + ' に共有顧客リストに記入されています。</div>'; return; }
   if (j.kind === 'others') { res.innerHTML = stop('送らないでください', (j.by ? esc(j.by) + 'さんが' : 'ほかの人が') + '送信済みです' + (j.date ? '（' + esc(j.date) + '）' : '') + '。'); return; }
@@ -565,7 +639,8 @@ function showFind(j) {
     $('#toCard').onclick = () => { showTab('today'); const el = $('.card[data-id="' + j.id + '"]'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('focus'); setTimeout(() => el.classList.remove('focus'), 2500); } };
     return;
   }
-  let L = ls.get('tg_defmsg', DEF_MSG), name = j.dmName || shortName(j.disp) || '';
+  let L = (st && st.L) || ls.get('tg_defmsg', DEF_MSG), name = (st && st.name != null) ? st.name : (j.dmName || shortName(j.disp) || '');
+  const keep = () => saveFind({ j, L, name });
   const head = j.kind === 'excluded'
     ? '<div class="note y"><div class="big">まだ誰も送っていません</div>ただし、リストでは対象外にしていた相手です（' + esc(j.why || '') + '）。プロフィールを見て決めてください。</div>'
     : '<div class="note ok"><div class="big">まだ誰も送っていません！</div>送ったら「送った！」を押すと、共有顧客リストに記入されます。</div>';
@@ -576,22 +651,20 @@ function showFind(j) {
     '<button class="btn yes" id="fSent" type="button">送った！（共有顧客リストに記入）</button>';
   const draw = () => { $('#fPrev').innerHTML = previewHtml(L, name || '〇〇'); };
   draw();
-  $$('.seg-pick button', res).forEach(b => b.onclick = () => { L = b.dataset.l; $$('.seg-pick button', res).forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); });
-  $('#fName').oninput = e => { name = e.target.value.trim(); draw(); };
+  $$('.seg-pick button', res).forEach(b => b.onclick = () => { L = b.dataset.l; $$('.seg-pick button', res).forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); keep(); });
+  $('#fName').oninput = e => { name = e.target.value.trim(); draw(); keep(); };
   $('#fGo').onclick = e => {
     if (!name) { e.preventDefault(); $('#fName').focus(); toast('宛名（お名前）を入れてください'); return; }
     toast(copyText(buildText(L, name)) ? 'コピーしました。Instagramで貼り付けて送ってね' : 'コピーできませんでした');
   };
-  $('#fSent').onclick = async () => {
-    const b = $('#fSent'); b.disabled = true; b.textContent = '記入中…';
-    const r = await api('addSelf', { q: u, msg: L });
-    if (r.ok && r.kind === 'ok') {
-      ls.set('tg_defmsg', L);
-      if (D) { D.stats.today = r.todaySent || D.stats.today + 1; D.stats.month++; D.stats.total++; render(); }
-      res.innerHTML = '<div class="note ok"><div class="big">記入しました！</div>@' + esc(u) + ' を共有顧客リストに足しました。</div>';
-      $('#q').value = ''; afterSend(r);
-    } else if (r.ok && r.stopped) showFind(r);
-    else { b.disabled = false; b.textContent = '送った！（共有顧客リストに記入）'; toast(errMsg(r)); }
+  $('#fSent').onclick = () => {
+    if (D && D.stats.today >= D.limit) { toast(ERR.limit); return; }
+    setSendQ(sendQ().filter(x => x.u !== u).concat([{ u, msg: L, t: Date.now() }]));
+    ls.set('tg_defmsg', L); saveFind(null);
+    if (D) { D.stats.today++; D.stats.month++; D.stats.total++; render(); }
+    res.innerHTML = '<div class="note ok"><div class="big">記入しました！</div>@' + esc(u) + ' を共有顧客リストに足しています（数秒で入ります）。次の人のユーザー名を貼ってね。</div>';
+    $('#q').value = ''; afterSend({});
+    flushSendQ();
   };
 }
 
@@ -658,13 +731,15 @@ async function load() {
     if (j.error === 'key') ls.del('tg_key');
     return;
   }
-  D = j; loadedAt = Date.now(); render(); saveCache(); firstRun();
+  D = j; loadedAt = Date.now();
+  D.stats.today += sendQ().length;   // まだ届いていない「送った！」の分
+  render(); saveCache(); firstRun(); restoreFindOnce(); flushSendQ();
 }
 // 前回の中身を端末に置いて、開いた瞬間に出す（サーバーの返事は数秒かかるため。届いたら差し替える）
 function todayJst() { const p = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()); const g = t => (p.find(x => x.type === t) || {}).value; return g('year') + '/' + g('month') + '/' + g('day'); }
 function saveCache() { if (D && !DEMO) ls.set('tg_cache', JSON.stringify({ k: KEY.slice(0, 6), d: D })); }
 function loadCache() {
-  try { const c = JSON.parse(ls.get('tg_cache', '') || 'null'); if (c && c.k === KEY.slice(0, 6) && c.d && c.d.today === todayJst()) { D = c.d; render(); } } catch (e) {}
+  try { const c = JSON.parse(ls.get('tg_cache', '') || 'null'); if (c && c.k === KEY.slice(0, 6) && c.d && c.d.today === todayJst()) { D = c.d; render(); restoreFindOnce(); } } catch (e) {}
 }
 function firstRun() {
   if (ls.get('tg_agree', '')) return;
@@ -675,6 +750,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
     // 閉じる前に、取り消し待ちの操作はすぐ送る
     pend.forEach((p, id) => { clearTimeout(p.timer); pend.delete(id); p.run(); });
+    flushSendQ();
     return;
   }
   if (lastOpened) {   // Instagram から戻ってきた
@@ -711,7 +787,8 @@ function demoApi(action, body) {
       { id: 'd4', user: 'nana_cafe_abroad', disp: 'なな｜海外カフェ巡り', dmName: 'なな', places: ['メルボルン'], why: '海外の投稿が直近12件中9件', left: 2, warn: 'others' }],
     tpl: { A: T, B: T.replace('はじめまして！', 'はじめまして。'), C: T + '✈️', D: '突然のDM失礼いたします。\n\n' + T }, tplName: { A: 'あなたが必要', B: '経験を仕事に', C: '経験を仕事に（絵文字）', D: '旅行を海外出張に' },
     reasons: ['鍵アカウント（非公開）', 'アカウントが見つからない', '旅・海外の人ではない', 'お店・会社・講師のアカウント', 'DM・勧誘お断りと書いてある', 'その他'],
-    video: '#', mePage: '../me/?p=demo', sheet: '' });
+    video: '#', mePage: '../me/?p=demo', sheet: '',
+    manual: params.has('manual') ? { n: 3, dup: 1, u: ['tabi_sample1', 'tabi_sample2', 'tabi_sample3'] } : null });
 }
 </script>
 </body>
