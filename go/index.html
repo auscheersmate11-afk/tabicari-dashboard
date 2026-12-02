@@ -290,7 +290,7 @@ table.msg th { font-size: 12px; color: var(--muted); font-weight: 700; }
         <div class="panel">
           <h2>自分で見つけた人をチェック</h2>
           <p class="lead">Instagramの<b>ユーザー名</b>か<b>プロフィールのURL</b>を貼ると、すぐ調べます。もう誰かが送っていないか・ほかの人に配られていないかが分かります。</p>
-          <div class="note y rule">自分で見つけた人は、<b>ここで調べる →「送った！」</b>で記入してね。共有顧客リストに<b>手で書くのはやめてください</b>（ほかの人と同じ人に送ってしまう原因になります）。</div>
+          <div class="note y rule">自分で見つけた人は、<b>ここで調べる →「送った！」</b>で記入しよう。共有顧客リストに<b>手で書くのはやめてください</b>（ほかの人と同じ人に送ってしまう原因になります）。</div>
           <div class="field"><div class="at"><span aria-hidden="true">@</span><input id="q" type="text" inputmode="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Instagramのユーザー名" placeholder="ユーザー名（例：tabi_hanako）"></div></div>
           <button class="btn go" id="checkBtn" type="button" style="width:100%;margin-top:10px">調べる</button>
           <div class="res" id="res"></div>
@@ -448,7 +448,7 @@ function renderManual() {
   const sig = D.today + ':' + m.n;
   if (ls.get('tg_manual_ok', '') === sig) { box.innerHTML = ''; return; }
   box.innerHTML = '<div class="note warn"><button class="x" type="button">OK</button><b>手で書いた記録が' + m.n + '件あります</b>' + (m.dup ? '（' + m.dup + '件は被り）' : '') +
-    '<br>これからは<b>「さがす」→「送った！」</b>で記入してね。</div>';
+    '<br>これからは<b>「さがす」→「送った！」</b>で記入しよう。</div>';
   $('.x', box).onclick = () => { ls.set('tg_manual_ok', sig); box.innerHTML = ''; };
 }
 
