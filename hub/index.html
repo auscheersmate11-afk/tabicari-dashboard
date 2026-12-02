@@ -157,9 +157,10 @@ main { flex: 1; min-height: 0; position: relative; }
     // 開いたときに初めて読み込む（その後は切り替えても読み直さない）
     if (p.embed && !pane.firstChild) {
       var f = document.createElement('iframe');
-      f.src = fresh(p.url); f.title = p.label; f.loading = 'eager';
+      f.src = fresh(p.url); f.dataset.at = Date.now(); f.title = p.label; f.loading = 'eager';
       pane.appendChild(f);
     }
+    else staleReload(pane.querySelector('iframe'));
     openNew.href = p.url;
     reload.hidden = !p.embed;
     if (push && location.hash !== '#' + p.id) history.replaceState(null, '', '#' + p.id);
@@ -167,7 +168,14 @@ main { flex: 1; min-height: 0; position: relative; }
   }
   reload.addEventListener('click', function () {
     var f = document.querySelector('#pane-' + current + ' iframe');
-    if (f) f.src = fresh(f.src.split('?')[0]);
+    if (f) { f.src = fresh(f.src.split('?')[0]); f.dataset.at = Date.now(); }
+  });
+  // 開きっぱなしで5分以上たった画面は、タブを切り替えたときやハブに戻ってきたときに最新の版へ読み直す
+  function staleReload(f) {
+    if (f && Date.now() - (+f.dataset.at || 0) > 5 * 60 * 1000) { f.src = fresh(f.src.split('?')[0]); f.dataset.at = Date.now(); }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && current) staleReload(document.querySelector('#pane-' + current + ' iframe'));
   });
   window.addEventListener('hashchange', function () { show(location.hash.slice(1), false); });
 
