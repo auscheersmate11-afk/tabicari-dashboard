@@ -702,7 +702,8 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
   }
 
   // ===== 目標から逆算（全期間・全員の転換率で、目標の成約に必要な各ステージの件数） =====
-  var PLAN_FEW = 10;   // この件数より少ない段は「目安」
+  var PLAN_FEW = 10;
+  var PLAN_DEAL_RATE = 0.3;   // 「希望」で数えるときの二次→成約率（固定）   // この件数より少ない段は「目安」
   var PLAN = { goal: 3, mode: 'hope' };   // hope＝二次は希望まで進んだ人で数える（セールス逆算と同じ）／done＝リストの二次面談実施で数える
   try { var pg = +localStorage.getItem('tc-shared-plan-goal'); if (pg >= 1 && pg <= 99) PLAN.goal = pg; } catch (e) {}
   function setPlanGoal(v) {
@@ -734,11 +735,14 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
       PLAN.mode === 'done'
         ? { k: 'second', l: '二次面談実施', v: n2, b: c.first, rn: '二次実施率', hint: ex2 ? '未記入' + ex2 + '件を含む' : '' }
         : { k: 'cl2', l: '二次面談希望', v: adv2, b: c.first, rn: '二次希望率' },
-      { k: 'deal', l: '成約', v: c.deal, b: n2, rn: '成約率', hint: ex2 ? '二次実施' + n2 + '件（未記入' + ex2 + '件を含む）から' : '' }
+      // 「希望」で数えるときの二次→成約は 30% に固定（菊地さん指示 2026-12-02）。「実施」は実績のまま
+      PLAN.mode === 'done'
+        ? { k: 'deal', l: '成約', v: c.deal, b: n2, rn: '成約率', hint: ex2 ? '二次実施' + n2 + '件（未記入' + ex2 + '件を含む）から' : '' }
+        : { k: 'deal', l: '成約', v: c.deal, b: n2, rn: '成約率', fixed: PLAN_DEAL_RATE, hint: '実績 ' + c.deal + '/' + n2 }
     ];
     var ok = P.every(function (x, i) { return !i || (x.v > 0 && x.b > 0); });
     var need = [], v = g;
-    for (var i = P.length - 1; i >= 0; i--) { need[i] = v; if (i) v = v / Math.min(1, P[i].v / P[i].b); }
+    for (var i = P.length - 1; i >= 0; i--) { need[i] = v; if (i) v = v / (P[i].fixed || Math.min(1, P[i].v / P[i].b)); }
     var shown = need.map(function (x, i) { return i === P.length - 1 ? g : Math.ceil(x - 1e-9); });
     if (shown[0] >= 1000) shown[0] = Math.ceil(need[0] / 100) * 100;
     if (!ok) {
@@ -749,9 +753,9 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
     $('planLead').innerHTML = '今のペースで<b>' + fmt(g) + '</b>成約を取るには、<span class="hl">DMが約<b>' + fmt(shown[0]) + '</b>通</span>必要です。その内訳は、' + inner.join('、') + 'です。';
     var few = false;
     $('planLadder').innerHTML = P.map(function (x, i) {
-      var small = i && (x.v < PLAN_FEW || x.b < PLAN_FEW);
+      var small = i && !x.fixed && (x.v < PLAN_FEW || x.b < PLAN_FEW);
       if (small) few = true;
-      var cv = i ? x.rn + ' <b>' + pct(Math.min(x.v, x.b), x.b) + '</b><br>実績 ' + fmt(x.v) + '/' + fmt(x.b) + (x.hint ? '<br>' + esc(x.hint) : '') : 'ここからスタート';
+      var cv = !i ? 'ここからスタート' : x.fixed ? x.rn + ' <b>' + (x.fixed * 100).toFixed(1) + '%</b>（設定）' + (x.hint ? '<br>' + esc(x.hint) : '') : x.rn + ' <b>' + pct(Math.min(x.v, x.b), x.b) + '</b><br>実績 ' + fmt(x.v) + '/' + fmt(x.b) + (x.hint ? '<br>' + esc(x.hint) : '');
       return '<li class="' + (i === 0 ? 'first' : x.k === 'deal' ? 'goal' : '') + '"><span class="lb">' + NUMS[i] + ' ' + esc(x.l) + '</span>' +
         '<span class="nv">' + (i === 0 && shown[0] >= 1000 ? '約' : '') + fmt(shown[i]) + '<span>' + (x.u || '件') + '</span></span>' +
         '<span class="cv">' + cv + '</span>' + (small ? '<span class="est">目安（実績' + PLAN_FEW + '件未満）</span>' : '') + '</li>';
