@@ -447,9 +447,8 @@ function renderManual() {
   if (!m || !m.n) { box.innerHTML = ''; return; }
   const sig = D.today + ':' + m.n;
   if (ls.get('tg_manual_ok', '') === sig) { box.innerHTML = ''; return; }
-  box.innerHTML = '<div class="note warn"><button class="x" type="button">わかった</button>⚠ この7日で、共有顧客リストに<b>手で書いた行が' + m.n + '件</b>ありました' +
-    (m.dup ? '（うち<b>' + m.dup + '件はほかの人と被り</b>）' : '') + '。<br>' + m.u.map(u => '@' + esc(u)).join('、') + (m.n > m.u.length ? ' など' : '') +
-    '<br>自分で見つけた人は、<b>「さがす」で調べる →「送った！」</b>で記入してください。手で書くと、ほかの人に配られている人と被ることがあります。</div>';
+  box.innerHTML = '<div class="note warn"><button class="x" type="button">OK</button><b>手で書いた記録が' + m.n + '件あります</b>' + (m.dup ? '（' + m.dup + '件は被り）' : '') +
+    '<br>これからは<b>「さがす」→「送った！」</b>で記入してね。</div>';
   $('.x', box).onclick = () => { ls.set('tg_manual_ok', sig); box.innerHTML = ''; };
 }
 
