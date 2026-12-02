@@ -631,7 +631,12 @@ const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh
 // 送るアドレス（パソコンのGmailで開くアカウント）：本人が最初に1回入れる。この端末だけに保存（cm_mailfrom）。Gmail の authuser で、そのアカウントの作成画面を開く
 const mailFrom = () => ls.get('cm_mailfrom', '');
 const MOBILE = () => IOS || ANDROID;
-function gmailWeb(p) { const f = mailFrom(); return 'https://mail.google.com/mail/' + (f ? 'u/' + f.replace(/[^\w.@+-]/g, '') + '/?authuser=' + encodeURIComponent(f) + '&' : '?') + 'view=cm&fs=1&to=' + encodeURIComponent(p.to) + '&su=' + encodeURIComponent(p.subject) + '&body=' + encodeURIComponent(p.body); }
+// 送るアドレスがあるときは Google のアカウント選択（AccountChooser）を通す：そのアドレスでログイン済みならそのまま、そのアカウントの作成画面が開く。
+// ログインしていないときは、黙って別のアカウント（ブラウザのいつものアカウント）で開かず、ログイン／アカウント選択の画面が出る
+function gmailWeb(p) {
+  const f = mailFrom(), g = 'https://mail.google.com/mail/' + (f ? '?authuser=' + encodeURIComponent(f) + '&' : '?') + 'view=cm&fs=1&to=' + encodeURIComponent(p.to) + '&su=' + encodeURIComponent(p.subject) + '&body=' + encodeURIComponent(p.body);
+  return f ? 'https://accounts.google.com/AccountChooser?Email=' + encodeURIComponent(f) + '&continue=' + encodeURIComponent(g) : g;
+}
 function mailUrl(c) {
   const p = mailParts(c), q = 'subject=' + encodeURIComponent(p.subject) + '&body=' + encodeURIComponent(p.body);
   if (IOS) return 'googlegmail:///co?' + (p.to ? 'to=' + encodeURIComponent(p.to) + '&' : '') + q;
@@ -703,8 +708,8 @@ function cardHtml(c) {
   const links = [c.user ? '<a href="' + profUrl(c.user) + '" target="_blank" rel="noopener">@' + esc(c.user) + '</a>' : '', c.site ? '<a href="' + esc(c.site) + '" target="_blank" rel="noopener">サイト</a>' : '', c.mail ? '<span>' + esc(c.mail) + '</span>' : ''].filter(Boolean).join(' ・ ');
   const acts = '<div class="seg-pick how" role="group" aria-label="送り方">' + HOWS.map(h => '<button type="button" data-act="how" data-h="' + h + '" aria-pressed="' + (h === how) + '">' + (h === 'お問合せフォーム' ? 'フォーム' : h) + '</button>').join('') + '</div>' +
     '<div class="msgline"><span>文章 <b>' + esc(tnoFor(c, how) || '') + '</b>' + (how === 'メール' ? (mailParts(c).subject ? '（件名つき）' : '') + (mailSig().trim() ? '（署名つき）' : '') : '') + (how === 'メール' && !mailSig().trim() ? ' <button data-act="sig" style="font-size:12px">＋署名を登録</button>' : '') + '</span><button data-act="tpl">文章を見る</button></div>' +
-    (how === 'メール' && !MOBILE() ? '<div class="fromrow">' + (mailFrom() ? '<span>送信元（From）<b>' + esc(mailFrom()) + '</b></span><button type="button" data-act="fromhelp">Gmailの画面で違うときは</button>' : '<span class="warn">送信元（From）が未登録です</span><button type="button" data-act="fromreg">登録する</button>') + '</div>' : '') + '<a class="btn go" data-act="go"' + (g.href ? ' href="' + esc(g.href) + '" target="_blank" rel="noopener"' : ' href="#"') + '>' + ICONS[g.icon] + esc(g.label) + '</a>' +
-    '<div class="note y" data-after hidden>' + (how === 'メール' ? '件名と本文が入ったメールが開きます。' + (c.mail ? '' : '宛先（お店のメールアドレス）は自分で入れてね。') + '開かないときは本文がコピーしてあるので、メールに貼り付けて送ってね。' + (MOBILE() ? '' : '<br><b>送る前に、作成画面の「From（差出人）」が上の送信元と同じか確認してね。</b>') : 'コピーしました。' + (how === 'Instagram' ? 'Instagramで<b>長押し→ペースト</b>' : 'フォームやメールに<b>貼り付け</b>') + 'して送信') + ' → 送ったら、ここに戻って「送信済み」を押してね。</div>' +
+    (how === 'メール' ? '<div class="fromrow">' + (mailFrom() ? '<span>✉ 送信元（From）<b>' + esc(mailFrom()) + '</b>' + (MOBILE() ? '<br><small>Gmailアプリの「From」をこのアドレスにして送ってね</small>' : '<br><small>このアドレスのGmailで開きます</small>') + '</span><button type="button" data-act="fromhelp">確かめ方</button>' : '<span class="warn">送信元（From）が未登録です</span><button type="button" data-act="fromreg">登録する</button>') + '</div>' : '') + '<a class="btn go" data-act="go"' + (g.href ? ' href="' + esc(g.href) + '" target="_blank" rel="noopener"' : ' href="#"') + '>' + ICONS[g.icon] + esc(g.label) + '</a>' +
+    '<div class="note y" data-after hidden>' + (how === 'メール' ? '件名と本文が入ったメールが開きます。' + (c.mail ? '' : '宛先（お店のメールアドレス）は自分で入れてね。') + '開かないときは本文がコピーしてあるので、メールに貼り付けて送ってね。' + (mailFrom() ? '<br><b>送る前に確認：' + (MOBILE() ? 'Gmailアプリの作成画面のいちばん上「From」が ' + esc(mailFrom()) + ' になっているか。違うときは From をタップして選んでね。' : '開いたGmailのタブ名（画面のいちばん上）に ' + esc(mailFrom()) + ' が出ているか。From の欄がある人はそこも同じか見てね。') + '</b>' : '') : 'コピーしました。' + (how === 'Instagram' ? 'Instagramで<b>長押し→ペースト</b>' : 'フォームやメールに<b>貼り付け</b>') + 'して送信') + ' → 送ったら、ここに戻って「送信済み」を押してね。</div>' +
     '<div class="row2"><button class="btn yes" data-act="sent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>送信済み</button><button class="btn no" data-act="skip">あえて送らない</button></div>';
   return '<article class="card' + (ls.get('cm_open_' + c.id, '') ? ' opened' : '') + '" data-id="' + esc(c.id) + '">' +
     '<div class="tk"><div class="main"><div class="av" style="background:' + avColor(c.disp || c.user) + '">' + esc(initial(c)) + '</div><div style="min-width:0">' +
@@ -736,7 +741,7 @@ function renderCards() {
     box.innerHTML = '<div class="empty"><b>' + (D.cards.length ? '今日の分はぜんぶ終わり！' : 'いま送る人はいません') + '</b>' +
       (D.stats.today ? '今日は ' + D.stats.today + '通 送りました。' : '') + '明日の朝、次のお店が届きます。</div>';
   } else box.innerHTML = list.map(cardHtml).join('');
-  if (list.length) box.insertAdjacentHTML('beforeend', '<div class="fromline">' + (!MOBILE() && mailFrom() ? '<span>✉ 送るアドレス <b>' + esc(mailFrom()) + '</b> <button type="button" id="fromChg">変える</button></span>' : '') +
+  if (list.length) box.insertAdjacentHTML('beforeend', '<div class="fromline">' + (mailFrom() ? '<span>✉ 送るアドレス <b>' + esc(mailFrom()) + '</b> <button type="button" id="fromChg">変える</button></span>' : '') +
     '<span>✍️ メールの署名 <b>' + (mailSig().trim() ? '登録ずみ' : 'なし') + '</b> <button type="button" id="sigChg">' + (mailSig().trim() ? '変える' : '登録する') + '</button></span></div>');
   const fc = $('#fromChg'); if (fc) fc.onclick = openFrom;
   const sc = $('#sigChg'); if (sc) sc.onclick = openSig;
@@ -795,11 +800,18 @@ function openFrom() {
 }
 function openFromHelp() {
   const f = esc(mailFrom());
-  showOver('✉️', 'Gmailの「From（差出人）」が違うとき', '<p>Gmailの作成画面の左上の <b>From</b> が、送信元 <b>' + f + '</b> と同じか確認してください。</p>' +
+  if (MOBILE()) {
+    showOver('✉️', '送信元（From）の確かめ方', '<p>Gmailアプリの作成画面の<b>いちばん上の「From」</b>に、送るアドレスが出ます。<b>' + f + '</b> になっているか確認してください。</p>' +
+      '<p><b>違うとき</b><br>「From」のアドレスをタップ → <b>' + f + '</b> を選べばOKです。</p>' +
+      '<p><b>選べないとき</b><br>Gmailアプリにそのアカウントが入っていません。Gmailアプリ右上の丸いアイコン →「別のアカウントを追加」で ' + f + ' を追加してください。</p>', 'とじる');
+    $('#overOk').onclick = () => { $('#over').hidden = true; }; return;
+  }
+  showOver('✉️', '送信元（From）の確かめ方', '<p>「Gmailを開く」は <b>' + f + '</b> のGmailで開くようにしてあります。このブラウザでそのアドレスにログインしていないときは、Googleのログイン／アカウント選択の画面が出るので、' + f + ' を選んでください。</p>' +
+    '<p><b>開いたあとの確認</b><br>ブラウザの<b>タブ名（画面のいちばん上）</b>に、開いたアカウントのアドレスが出ます（例：「… - <b>' + f + '</b> - Gmail」）。作成画面に <b>From</b> の欄がある人は、そこも同じか確認してください。</p>' +
     '<p><b>① From が別のアドレスのとき</b><br>From をクリックして ' + f + ' を選べばOKです。</p>' +
     '<p><b>② 選べないとき</b><br>このブラウザに、そのアドレスのGoogleアカウントがログインしていません。Chromeの右上の丸いアイコン →「追加」で<b>OGJ用のプロフィール</b>を作り、そのウィンドウでMatcha Go!を開いてください（次回からそこで開くだけ）。</p>' +
     '<p><b>③ 個人のGmailに、OGJアドレスを差出人として足す方法もあります</b><br>Gmail右上の歯車 → すべての設定 → アカウントとインポート →「名前：メールアドレスを追加」→ ' + f + ' を追加。</p>' +
-    '<p style="font-size:12.5px;color:var(--muted)">Matcha Go!からGmailの From を自動で切り替えることはできないため、送る前に From を確認するのがいちばん確実です。</p>', 'とじる');
+    '<p style="font-size:12.5px;color:var(--muted)">送る直前に、タブ名か From のアドレスを見るのがいちばん確実です。</p>', 'とじる');
   $('#overOk').onclick = () => { $('#over').hidden = true; };
 }
 function openSig() {
