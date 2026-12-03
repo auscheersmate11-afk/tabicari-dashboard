@@ -827,15 +827,24 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
       if (x.k === 'cl2') return Math.max(mc.cl2, mc.second);
       return mc[x.k] || 0;
     });
+    // 一次面談から先は、予約から1週間たった人だけで遷移率を見る（予約したばかりの人はまだ面談前なので）
+    var LAG_FROM = 4, cut = minus(8), cm = curMonth();
+    var ripe = S.rows.filter(function (r) { return r.sent && r.bk && r.bk.slice(0, 7) === cm && r.bk <= cut; });
+    function has(r, k) { return k === 'cl2' ? (r.st.cl2 || r.st.second) : !!r.st[k]; }
     var rows = P.map(function (x, i) {
       var nd = need[i], exp = nd * frac, pace = exp > 0 ? act[i] / exp : 0;
       var cls = pace >= 1 ? 'ok' : pace >= 0.7 ? 'mid' : 'low';
       var planRate = i ? (x.fixed || Math.min(1, x.v / x.b)) : 0;
-      var rate = i && act[i - 1] ? act[i] / act[i - 1] : null;
-      return { x: x, i: i, nd: nd, exp: exp, pace: pace, cls: cls, planRate: planRate, rate: rate, gap: rate == null ? null : rate / planRate };
+      var num = act[i], den = i ? act[i - 1] : 0, lag = i >= LAG_FROM;
+      if (lag) {
+        den = ripe.filter(function (r) { return has(r, P[i - 1].k); }).length;
+        num = ripe.filter(function (r) { return has(r, P[i - 1].k) && has(r, x.k); }).length;
+      }
+      var rate = i && den ? num / den : null;
+      return { x: x, i: i, nd: nd, exp: exp, pace: pace, cls: cls, planRate: planRate, rate: rate, den: den, lag: lag, gap: rate == null ? null : rate / planRate };
     });
     // 「ここを上げる」：前の段が今月3件以上あって、今月の遷移率が逆算の割合の8割未満
-    var flagged = rows.filter(function (r) { return r.i && act[r.i - 1] >= 3 && r.gap != null && r.gap < 0.8; });
+    var flagged = rows.filter(function (r) { return r.i && r.den >= 3 && r.gap != null && r.gap < 0.8; });
     var worst = flagged.slice().sort(function (a, b) { return a.gap - b.gap; })[0];
     var sendLow = rows[0].pace < 0.9;
     // 全体の判定は 送信 と 面談希望 の遅いほう（その先の面談・成約は日程があとになるので月の途中では低く出やすい）
@@ -848,15 +857,16 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
       var flags = '';
       if (!r.i && sendLow) flags += '<span class="pn-flag top">▲ 送信数を増やす</span>';
       if (r.i && flagged.indexOf(r) >= 0) flags += '<span class="pn-flag' + (r === worst ? ' top' : '') + '">' + (r === worst ? '★ 最優先：' : '▲ ') + esc(x.rn) + 'を上げる</span>';
-      else if (r.i && r.gap != null && act[r.i - 1] >= 3 && r.gap >= 1) flags += '<span class="pn-flag good">◎ ' + esc(x.rn) + ' 好調</span>';
-      var rateTxt = r.i ? esc(x.rn) + ' 今月 <b>' + (r.rate == null ? '—' : (Math.min(r.rate, 9.99) * 100).toFixed(1) + '%') + '</b>／目安 <b>' + (r.planRate * 100).toFixed(1) + '%</b>' : '';
+      else if (r.i && r.gap != null && r.den >= 3 && r.gap >= 1) flags += '<span class="pn-flag good">◎ ' + esc(x.rn) + ' 好調</span>';
+      var rateTxt = r.i ? esc(x.rn) + ' 今月 <b>' + (r.rate == null ? '—' : (Math.min(r.rate, 9.99) * 100).toFixed(1) + '%') + '</b>／目安 <b>' + (r.planRate * 100).toFixed(1) + '%</b>' +
+        (r.lag ? (r.den ? '（予約から1週間たった' + r.den + '人で）' : '（予約から1週間たつと判定）') : '') : '';
       return '<li class="pn-row ' + r.cls + '"><span class="pn-lb">' + NUMS[r.i] + ' ' + esc(x.l) + '</span>' +
         '<span class="pn-bar" role="img" aria-label="' + esc(x.l) + ' 今月の必要数の' + fill.toFixed(0) + '%"><i style="width:' + fill.toFixed(1) + '%"></i><em style="left:calc(' + (frac * 100).toFixed(1) + '% - 1px)" title="今日までの目安"></em></span>' +
         '<span class="pn-pct">' + (r.pace * 100).toFixed(0) + '%</span>' +
         '<span class="pn-meta"><span>今月 <b>' + fmt(act[r.i]) + '</b>／必要 <b>' + fmt(Math.ceil(r.nd - 1e-9)) + '</b>（今日までの目安 <b>' + fmt(r.exp >= 10 ? Math.round(r.exp) : Math.round(r.exp * 10) / 10) + '</b>）</span>' + (rateTxt ? '<span>' + rateTxt + '</span>' : '') + flags + '</span></li>';
     }).join('') + '</ol>';
     html += '<div class="pn-legend"><span><i style="background:var(--ok)"></i>100%以上＝ペース通り</span><span><i style="background:var(--yellow)"></i>70〜99%</span><span><i style="background:var(--warn)"></i>70%未満</span><span><i style="background:var(--head);width:2px;border-radius:1px;height:12px"></i>今日までの目安の位置</span></div>' +
-      '<p class="plan-note">％＝今月の実績÷今日までの目安。送信・返信は今月送ったDM、面談希望から先は今月予約が入った人で数えます。面談・成約は日程があとになるので、月の前半は低めに出ます。「上げる」の印は、今月の遷移率が逆算の割合（全期間）の8割を切った段（前の段が今月3件以上のときだけ）。</p>';
+      '<p class="plan-note">％＝今月の実績÷今日までの目安。送信・返信は今月送ったDM、面談希望から先は今月予約が入った人で数えます。面談・成約は日程があとになるので、月の前半は低めに出ます。「上げる」の印は、今月の遷移率が逆算の割合（全期間）の8割を切った段（前の段が今月3件以上のときだけ。一次面談から先は、予約から1週間たった人だけで見ます）。</p>';
     box.innerHTML = html; box.hidden = false;
   }
 
