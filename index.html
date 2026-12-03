@@ -187,6 +187,37 @@ h1 span { display: inline-block; }
 @media (max-width: 960px) { .ladder { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ladder .nv { font-size: 23px; } }
 
+/* 今月のペース（目標から逆算の下） */
+.pn { border-top: 1px dashed var(--line); padding-top: 16px; display: grid; gap: 12px; }
+.pn-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.pn-head h3 { margin: 0; font-size: 15px; color: var(--head); }
+.pn-verdict { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-weight: 900; font-size: 13.5px; }
+.pn-verdict.ok { background: var(--ok-soft); color: var(--ok); }
+.pn-verdict.mid { background: var(--yellow-soft); color: var(--gold-ink); }
+.pn-verdict.low { background: var(--warn-soft); color: var(--warn); }
+.pn-sub { font-size: 12.5px; color: var(--muted); }
+.pn-sub b { font-family: var(--font-num); color: var(--ink); }
+.pn-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pn-row { display: grid; grid-template-columns: 108px minmax(0, 1fr) 76px; align-items: center; gap: 4px 12px; }
+.pn-lb { font-size: 13px; font-weight: 700; color: var(--head); white-space: nowrap; }
+.pn-bar { position: relative; height: 14px; border-radius: 999px; background: var(--sky-soft); overflow: visible; }
+.pn-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; min-width: 3px; }
+.pn-row.ok .pn-bar i { background: var(--ok); }
+.pn-row.mid .pn-bar i { background: var(--yellow); }
+.pn-row.low .pn-bar i { background: var(--warn); }
+.pn-bar em { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--head); border-radius: 2px; }
+.pn-pct { font: 700 20px/1 var(--font-num); text-align: right; font-variant-numeric: tabular-nums; }
+.pn-row.ok .pn-pct { color: var(--ok); } .pn-row.mid .pn-pct { color: var(--gold-ink); } .pn-row.low .pn-pct { color: var(--warn); }
+.pn-meta { grid-column: 2 / 4; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 11.5px; color: var(--muted); }
+.pn-meta b { font-family: var(--font-num); color: var(--ink); }
+.pn-flag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); font-weight: 900; font-size: 11.5px; }
+.pn-flag.top { background: var(--warn); color: #fff; }
+.pn-flag.good { background: var(--ok-soft); color: var(--ok); }
+.pn-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; color: var(--muted); }
+.pn-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.pn-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+@media (max-width: 520px) { .pn-row { grid-template-columns: 1fr 64px; } .pn-lb { grid-column: 1 / 3; } .pn-bar { grid-column: 1 / 2; } .pn-meta { grid-column: 1 / 3; } }
+
 /* まずここ */
 .fix { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 16px; align-items: start; }
 .fix-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--warn-soft); color: var(--warn); }
@@ -426,6 +457,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
       </div>
       <p class="plan-lead" id="planLead"></p>
       <ol class="ladder" id="planLadder"></ol>
+      <div class="pn" id="planPace" hidden></div>
       <p class="plan-note" id="planNote"></p>
     </div>
   </section>
@@ -760,8 +792,9 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
     if (shown[0] >= 1000) shown[0] = Math.ceil(need[0] / 100) * 100;
     if (!ok) {
       $('planLead').innerHTML = 'まだ実績がない段があるので逆算できません。';
-      $('planLadder').innerHTML = ''; $('planNote').textContent = ''; return;
+      $('planLadder').innerHTML = ''; $('planNote').textContent = ''; $('planPace').hidden = true; return;
     }
+    renderPlanPace(P, need, g);
     var inner = P.slice(1, -1).map(function (x, i) { return x.l + '約<b>' + fmt(shown[i + 1]) + '</b>件'; });
     $('planLead').innerHTML = '今のペースで<b>' + fmt(g) + '</b>成約を取るには、<span class="hl">DMが約<b>' + fmt(shown[0]) + '</b>通</span>必要です。その内訳は、' + inner.join('、') + 'です。';
     var few = false;
@@ -778,6 +811,53 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
       (PLAN.mode === 'done' ? '「実施」で数えると、二次の日程待ちやリスト未記入の人が入らないぶん、必要な数は多めに出ます。' : '「希望」で数えると、二次を希望した人はそのまま二次面談をする見込みで出しています。') +
       '今月の残り' + left + '日で送るなら、チーム全体で1日 約' + fmt(Math.ceil(shown[0] / left)) + '通です。' +
       (few ? '「目安」の段は実績がまだ少ないので、数字がぶれやすいです。' : '');
+  }
+
+  // ===== 今月のペース：逆算した「今月の必要数」に対して、今日までにどこまで来ているか =====
+  // 今日までの目安＝今月の必要数×（今日までの日数÷今月の日数）。ペース％＝今月の実績÷今日までの目安。
+  // 遷移率は今月の実績の割合を、逆算に使った割合（全期間）と比べ、8割を切った段に「ここを上げる」を付ける
+  function renderPlanPace(P, need, g) {
+    var box = $('planPace');
+    if (S.demo) { box.hidden = true; return; }
+    var t = new Date(), days = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(), day = t.getDate(), frac = day / days;
+    var save = S.period; S.period = curMonth();
+    var mc = count(S.rows.filter(function (r) { return r.sent; }));
+    S.period = save;
+    var act = P.map(function (x) {
+      if (x.k === 'cl2') return Math.max(mc.cl2, mc.second);
+      return mc[x.k] || 0;
+    });
+    var rows = P.map(function (x, i) {
+      var nd = need[i], exp = nd * frac, pace = exp > 0 ? act[i] / exp : 0;
+      var cls = pace >= 1 ? 'ok' : pace >= 0.7 ? 'mid' : 'low';
+      var planRate = i ? (x.fixed || Math.min(1, x.v / x.b)) : 0;
+      var rate = i && act[i - 1] ? act[i] / act[i - 1] : null;
+      return { x: x, i: i, nd: nd, exp: exp, pace: pace, cls: cls, planRate: planRate, rate: rate, gap: rate == null ? null : rate / planRate };
+    });
+    // 「ここを上げる」：前の段が今月3件以上あって、今月の遷移率が逆算の割合の8割未満
+    var flagged = rows.filter(function (r) { return r.i && act[r.i - 1] >= 3 && r.gap != null && r.gap < 0.8; });
+    var worst = flagged.slice().sort(function (a, b) { return a.gap - b.gap; })[0];
+    var sendLow = rows[0].pace < 0.9;
+    // 全体の判定は 送信 と 面談希望 の遅いほう（その先の面談・成約は日程があとになるので月の途中では低く出やすい）
+    var key = Math.min(rows[0].pace, rows[2] ? rows[2].pace : rows[0].pace);
+    var v = key >= 1 ? ['ok', 'いいペース！このまま続けよう'] : key >= 0.7 ? ['mid', 'もう少し。ペースを上げよう'] : ['low', 'このままだと目標に届きません'];
+    var html = '<div class="pn-head"><h3>今月のペース（' + (t.getMonth() + 1) + '月・' + day + '日目／' + days + '日）</h3><span class="pn-verdict ' + v[0] + '">' + v[1] + '</span>' +
+      '<span class="pn-sub">今日までの目安は今月の必要数の <b>' + (frac * 100).toFixed(1) + '%</b>。目標 <b>' + fmt(g) + '</b> 成約のペースと比べています</span></div><ol class="pn-rows">';
+    html += rows.map(function (r) {
+      var x = r.x, fill = r.nd > 0 ? Math.min(1, act[r.i] / r.nd) * 100 : 0;
+      var flags = '';
+      if (!r.i && sendLow) flags += '<span class="pn-flag top">▲ 送信数を増やす</span>';
+      if (r.i && flagged.indexOf(r) >= 0) flags += '<span class="pn-flag' + (r === worst ? ' top' : '') + '">' + (r === worst ? '★ 最優先：' : '▲ ') + esc(x.rn) + 'を上げる</span>';
+      else if (r.i && r.gap != null && act[r.i - 1] >= 3 && r.gap >= 1) flags += '<span class="pn-flag good">◎ ' + esc(x.rn) + ' 好調</span>';
+      var rateTxt = r.i ? esc(x.rn) + ' 今月 <b>' + (r.rate == null ? '—' : (Math.min(r.rate, 9.99) * 100).toFixed(1) + '%') + '</b>／目安 <b>' + (r.planRate * 100).toFixed(1) + '%</b>' : '';
+      return '<li class="pn-row ' + r.cls + '"><span class="pn-lb">' + NUMS[r.i] + ' ' + esc(x.l) + '</span>' +
+        '<span class="pn-bar" role="img" aria-label="' + esc(x.l) + ' 今月の必要数の' + fill.toFixed(0) + '%"><i style="width:' + fill.toFixed(1) + '%"></i><em style="left:calc(' + (frac * 100).toFixed(1) + '% - 1px)" title="今日までの目安"></em></span>' +
+        '<span class="pn-pct">' + (r.pace * 100).toFixed(0) + '%</span>' +
+        '<span class="pn-meta"><span>今月 <b>' + fmt(act[r.i]) + '</b>／必要 <b>' + fmt(Math.ceil(r.nd - 1e-9)) + '</b>（今日までの目安 <b>' + fmt(r.exp >= 10 ? Math.round(r.exp) : Math.round(r.exp * 10) / 10) + '</b>）</span>' + (rateTxt ? '<span>' + rateTxt + '</span>' : '') + flags + '</span></li>';
+    }).join('') + '</ol>';
+    html += '<div class="pn-legend"><span><i style="background:var(--ok)"></i>100%以上＝ペース通り</span><span><i style="background:var(--yellow)"></i>70〜99%</span><span><i style="background:var(--warn)"></i>70%未満</span><span><i style="background:var(--head);width:2px;border-radius:1px;height:12px"></i>今日までの目安の位置</span></div>' +
+      '<p class="plan-note">％＝今月の実績÷今日までの目安。送信・返信は今月送ったDM、面談希望から先は今月予約が入った人で数えます。面談・成約は日程があとになるので、月の前半は低めに出ます。「上げる」の印は、今月の遷移率が逆算の割合（全期間）の8割を切った段（前の段が今月3件以上のときだけ）。</p>';
+    box.innerHTML = html; box.hidden = false;
   }
 
   function renderFix() {
