@@ -437,7 +437,7 @@ function cardHtml(c) {
     acts = '<div class="msgline"><span>文章 <b>' + L + '</b>（' + esc(D.tplName[L]) + '）・宛名 <b>' + esc(name) + '様</b></span><button data-act="tpl">見る・変える</button></div>' +
       '<a class="btn go' + (full ? ' off' : '') + '" data-act="go" href="' + dmUrl(c.user) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>コピーしてInstagramを開く</a>' +
       '<div class="note y" data-after hidden>コピーしました。Instagramで<b>長押し→ペースト</b>して送信 → 続けて<b>紹介動画（2通目）</b>も送ったら、ここに戻って「送信済み」を押してね。<a href="' + esc(D.video) + '" target="_blank" rel="noopener">紹介動画</a></div>' +
-      '<div class="row2"><button class="btn yes' + (full ? ' off' : '') + '" data-act="sent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>送信済み</button><button class="btn no" data-act="skip">あえて送らない</button></div>';
+      '<div class="row2"><button class="btn yes" data-act="sent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>送信済み</button><button class="btn no" data-act="skip">あえて送らない</button></div>';
   }
   return '<article class="card' + (ls.get('tg_open_' + c.id, '') ? ' opened' : '') + '" data-id="' + esc(c.id) + '">' +
     '<div class="tk"><div class="main"><div class="av" style="background:' + avColor(c.user) + '">' + esc(initial(c)) + '</div><div style="min-width:0">' +
@@ -504,7 +504,7 @@ function updateBadge() { const n = D.cards.filter(c => !hidden(c.id)).length; $$
 function onSent(c, el) {
   const msg = letterOf(c);
   later(c, el, '送信済みにしました', async () => {
-    if (D && D.stats.today >= D.limit) { toast(ERR.limit); return; }
+    // 2026-12-03 菊地さん「上限のあとも記入だけは受け付ける」：送ってしまった分は記入する（断ると手で書かれて被りの元になる）
     setSendQ(sendQ().filter(x => x.id !== c.id).concat([{ a: 'sent', id: c.id, u: c.user, msg, t: Date.now(), d: D ? D.today : '' }]));
     ls.set('tg_defmsg', msg); ls.del('tg_open_' + c.id); ls.del('tg_name_' + c.id); ls.del('tg_msg_' + c.id);
     if (D) { D.stats.today++; D.stats.month++; D.stats.total++; }
@@ -515,7 +515,8 @@ function onSent(c, el) {
 function afterSend(j) {
   const n = D.stats.today;
   if (j.others) toast('記録しました（ほかの人も送っていた相手でした）');
-  if (n >= D.limit) { burst(); showOver('🎉', '今日の送信完了！', '<p>' + n + '通 送りました。おつかれさまでした！ 1日' + D.limit + '通までにしているのは、アカウントを守るためです。続きは明日。</p>', 'OK'); return; }
+  if (n > D.limit) { toast('記入しました。今日は' + D.limit + '通を超えています。アカウントを守るため、続きは明日にしよう'); return; }
+  if (n === D.limit) { burst(); showOver('🎉', '今日の送信完了！', '<p>' + n + '通 送りました。おつかれさまでした！ 1日' + D.limit + '通までにしているのは、アカウントを守るためです。続きは明日。</p>', 'OK'); return; }
   const k = 'tg_rest_' + D.today + '_' + Math.floor(n / 15);
   if (n > 0 && n % 15 === 0 && !ls.get(k, '')) { ls.set(k, '1'); showOver('☕', 'ひと休みしよう', '<p>' + n + '通 送りました！ 続けて送りすぎると、Instagramに止められることがあります。<b>少し時間をあけてから</b>続きを送ってください。</p>', '続ける'); }
   if (!D.cards.filter(c => !hidden(c.id)).length && n < D.limit) burst();
@@ -693,7 +694,6 @@ function showFind(j, st) {
     toast(copyText(buildText(L, name)) ? 'コピーしました。Instagramで貼り付けて送ってね' : 'コピーできませんでした');
   };
   $('#fSent').onclick = () => {
-    if (!day && D && D.stats.today >= D.limit) { toast(ERR.limit); return; }
     setSendQ(sendQ().filter(x => x.a === 'sent' || x.u !== u).concat([Object.assign({ a: 'add', u, msg: L, t: Date.now(), d: D ? D.today : '' }, day ? { day } : {})]));
     ls.set('tg_defmsg', L); saveFind(null);
     if (D) { if (!day) D.stats.today++; D.stats.month++; D.stats.total++; render(); }
