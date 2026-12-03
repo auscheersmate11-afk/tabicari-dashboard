@@ -515,7 +515,7 @@ function onSent(c, el) {
 function afterSend(j) {
   const n = D.stats.today;
   if (j.others) toast('記録しました（ほかの人も送っていた相手でした）');
-  if (n > D.limit) { toast('記入しました。今日は' + D.limit + '通を超えています。アカウントを守るため、続きは明日にしよう'); return; }
+  if (n > D.limit) { toast('記入しました。今日は' + D.limit + '通を超えています。アカウントの状態を確認しながらガンガン送っていきましょう'); return; }
   if (n === D.limit) { burst(); showOver('🎉', '今日の送信完了！', '<p>' + n + '通 送りました。おつかれさまでした！ 1日' + D.limit + '通までにしているのは、アカウントを守るためです。続きは明日。</p>', 'OK'); return; }
   const k = 'tg_rest_' + D.today + '_' + Math.floor(n / 15);
   if (n > 0 && n % 15 === 0 && !ls.get(k, '')) { ls.set(k, '1'); showOver('☕', 'ひと休みしよう', '<p>' + n + '通 送りました！ 続けて送りすぎると、Instagramに止められることがあります。<b>少し時間をあけてから</b>続きを送ってください。</p>', '続ける'); }
