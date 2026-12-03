@@ -501,7 +501,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
     </div>
     <div class="card">
       <div class="rk-tools"><div class="seg2" role="group" aria-label="月" id="stgMonth"></div></div>
-      <div class="sub">遷移率＝ひとつ前のステージから進んだ割合。送信起点＝送信数に対する割合。右端は「何通送ると1件か」。月はその月に送ったDMで数えます（上の切り替えと連動）。</div>
+      <div class="sub">遷移率＝ひとつ前のステージから進んだ割合。送信起点＝送信数に対する割合。右端は「何通送ると1件か」。月の切り替え（上と連動）では、送信・返信は「その月に送ったDM」、面談希望〜成約は「その月に面談の予約が入った人」で数えます（予約日がない行はDMを送った日）。</div>
       <div class="tbl-wrap"><table id="stgTbl"></table></div>
     </div>
   </section>
@@ -584,6 +584,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
     ix.user = find(/^ユーザー名$/, 2);
     ix.msg = find(/^(メッセージ|送信)$/, 4);
     STAGES.forEach(function (s, k) { if (s.col) ix[s.key] = find(s.col, 4 + k); });
+    ix.book = find(/^面談予約日$/, -1);   // 予約が入った日（通知GASが記入）。月の切り替えで面談〜成約をこの日の月で数える
     if (head.indexOf('担当者') < 0 && head.indexOf('担当') < 0) throw new Error('bad_sheet');
     var out = [];
     for (var r = 1; r < t.length; r++) {
@@ -593,8 +594,15 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
       if (!who && !user && !date && !isSent(msg)) continue; // 空の行
       var st = {}, ng = {};
       STAGES.forEach(function (s) { if (s.col) { st[s.key] = done(x[ix[s.key]]); ng[s.key] = no(x[ix[s.key]]); } });
-      out.push({ row: r + 1, date: date, who: who, hasUser: !!user, sent: isSent(msg), st: st, ng: ng });
+      // 先のステージが◯なら、手前も進んだとみなす（返信の◯を付け忘れて面談希望だけ入っている行など）
+      for (var k = STAGES.length - 2, later = false; k >= 1; k--) { later = later || !!st[STAGES[k + 1].key]; if (later) st[STAGES[k].key] = true; }
+      var bk = ix.book >= 0 ? normDate(x[ix.book]) : '';
+      out.push({ row: r + 1, date: date, bk: bk, who: who, hasUser: !!user, sent: isSent(msg), st: st, ng: ng });
     }
+    // 担当者名の表記ゆれ（髙/高・スペース）は、いちばん多い書き方にそろえる
+    var spell = {};
+    out.forEach(function (o) { if (!o.who) return; var k = paceKey(o.who), m = spell[k] || (spell[k] = {}); m[o.who] = (m[o.who] || 0) + 1; });
+    out.forEach(function (o) { if (!o.who) return; var m = spell[paceKey(o.who)]; o.who = Object.keys(m).sort(function (a, b) { return m[b] - m[a]; })[0]; });
     return out;
   }
 
@@ -625,13 +633,17 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
   // みんなへの貢献（Discord）。個別専用ページと同じ me/community.json（~/cm-discord-archive/tabi_community.py が毎朝作る）
   var COMM_URL = 'me/community.json';
   var CT = { data: null, err: false, mode: 'all', sort: 'pt', burst: false, lastWho: null };   // burst＝次の描画で表彰台を盛り上げる
-  // 月ごとの表示（初期は今月）。period は 'YYYY-MM' か 'all'。その月に「送った」DMで数える（返信・面談・成約もその月に送った分から）
+  // 月ごとの表示（初期は今月）。period は 'YYYY-MM' か 'all'。
+  // 送信・返信は「その月に送ったDM」、面談希望〜成約は「その月に面談の予約が入った人」（顧客リストの面談予約日。空ならDMを送った日）で数える
   function curMonth() { var t = new Date(); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2); }
   function monthEnd(ym) { var d = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0); return ym + '-' + ('0' + d.getDate()).slice(-2); }
   function monthJa(ym) { return (+ym.slice(5, 7)) + '月'; }
   function monthList() {
     var set = {}; set[curMonth()] = 1;
-    S.rows.forEach(function (r) { if (r.sent && r.date && r.date.slice(0, 7) <= curMonth()) set[r.date.slice(0, 7)] = 1; });   // 未来の日付（入力ミス）は月のボタンにしない
+    S.rows.forEach(function (r) {
+      if (r.sent && r.date && r.date.slice(0, 7) <= curMonth()) set[r.date.slice(0, 7)] = 1;
+      if (r.sent && r.bk && r.bk.slice(0, 7) <= curMonth()) set[r.bk.slice(0, 7)] = 1;
+    });   // 未来の日付（入力ミス）は月のボタンにしない
     var ms = Object.keys(set).sort().reverse();
     var yrs = {}; ms.forEach(function (m) { yrs[m.slice(0, 4)] = 1; });
     return { list: ms, multiYear: Object.keys(yrs).length > 1 };
@@ -645,18 +657,22 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
   function todayStr() { var t = new Date(); return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()); }
   function minus(days) { var t = new Date(Date.now() - (days - 1) * 86400000); return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()); }
 
-  function inPeriod(r) {
-    if (S.period === 'all') return true;
-    return !!r.date && r.date.slice(0, 7) === S.period;
-  }
+  function sentIn(r) { return S.period === 'all' || (!!r.date && r.date.slice(0, 7) === S.period); }
+  function stageDate(r) { return r.bk || r.date; }
+  function stageIn(r) { var d = stageDate(r); return S.period === 'all' || (!!d && d.slice(0, 7) === S.period); }
+  function inPeriod(r) { return sentIn(r) || stageIn(r); }
   function periodJa() { return S.period === 'all' ? '全期間' : (S.period.slice(0, 4) !== curMonth().slice(0, 4) ? S.period.slice(0, 4) + '年' : '') + monthJa(S.period) + (S.period === curMonth() ? '（今月）' : ''); }
   function scoped(whoToo) {
     return S.rows.filter(function (r) { return r.sent && inPeriod(r) && (!whoToo || !S.who || r.who === S.who); });
   }
   function count(rows) {
-    var c = { sent: rows.length };
+    var c = { sent: 0 };
     STAGES.forEach(function (s) { if (s.col) c[s.key] = 0; });
-    rows.forEach(function (r) { STAGES.forEach(function (s) { if (s.col && r.st[s.key]) c[s.key]++; }); });
+    rows.forEach(function (r) {
+      var a = sentIn(r), b = stageIn(r);
+      if (a) c.sent++;
+      STAGES.forEach(function (s) { if (s.col && r.st[s.key] && (s.key === 'reply' ? a : b)) c[s.key]++; });
+    });
     return c;
   }
   function scopeLabel() {
@@ -851,7 +867,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
   }
 
   function renderChart() {
-    var rows = scoped(true).filter(function (r) { return r.date; });
+    var rows = scoped(true).filter(function (r) { return r.date && sentIn(r); });
     $('dayScope').textContent = scopeLabel();
     var box = $('chart');
     if (!rows.length) { box.innerHTML = '<div class="empty">' + (S.period === 'all' ? '日付の入った送信データがまだありません' : 'この月の送信はまだありません') + '</div>'; return; }
@@ -910,7 +926,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
         '<td class="l">' + (i ? esc(s.rateName) + '＝' + esc(s.label) + '÷' + esc(STAGES[i - 1].label) : '起点') + '</td></tr>';
     });
     var ref = Object.keys(refs).map(function (k) {
-      var n = rows.filter(function (r) { return r.ng[k]; }).length;
+      var n = rows.filter(function (r) { return r.ng[k] && stageIn(r); }).length;
       return '<tr><td class="l" colspan="2">（参考）' + refs[k] + '</td><td colspan="4" style="text-align:left"><span class="c" style="display:inline;color:var(--muted)">' + fmt(n) + '</span> 件</td></tr>';
     }).join('');
     $('stgTbl').innerHTML = html + ref + '</tbody>';
