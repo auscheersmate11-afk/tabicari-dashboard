@@ -665,11 +665,11 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
   function scoped(whoToo) {
     return S.rows.filter(function (r) { return r.sent && inPeriod(r) && (!whoToo || !S.who || r.who === S.who); });
   }
-  function count(rows) {
+  function count(rows, allTime) {   // allTime＝月の切り替えに関係なく全期間で数える（目標から逆算）
     var c = { sent: 0 };
     STAGES.forEach(function (s) { if (s.col) c[s.key] = 0; });
     rows.forEach(function (r) {
-      var a = sentIn(r), b = stageIn(r);
+      var a = allTime || sentIn(r), b = allTime || stageIn(r);
       if (a) c.sent++;
       STAGES.forEach(function (s) { if (s.col && r.st[s.key] && (s.key === 'reply' ? a : b)) c[s.key]++; });
     });
@@ -735,11 +735,7 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
   function renderPlan() {
     var g = PLAN.goal; $('planGoal').value = g;
     Array.prototype.forEach.call($('planMode').children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === PLAN.mode)); });
-    var c = count(S.rows.filter(function (r) { return r.sent; }));
-    if (!c.deal) {
-      $('planLead').innerHTML = 'まだ成約の実績がないので逆算できません。成約が1件入ると表示されます。';
-      $('planLadder').innerHTML = ''; $('planNote').textContent = ''; return;
-    }
+    var c = count(S.rows.filter(function (r) { return r.sent; }), true);
     var ex2 = S.demo ? 0 : PLAN_EXTRA_N2, n2 = c.second + ex2, adv2 = Math.max(c.cl2, n2);
     // 段ごとの [ラベル, 実績の件数, 前の段の件数, 転換率の名前]
     var P = [
@@ -752,11 +748,12 @@ td.l { text-align: left; color: var(--muted); font-size: 12.5px; }
         ? { k: 'second', l: '二次面談実施', v: n2, b: c.first, rn: '二次実施率', hint: ex2 ? '未記入' + ex2 + '件を含む' : '' }
         : { k: 'cl2', l: '二次面談希望', v: adv2, b: c.first, rn: '二次希望率' },
       // 「希望」で数えるときの二次→成約は 30% に固定（菊地さん指示 2026-12-02）。「実施」は実績のまま
-      PLAN.mode === 'done'
+      // 成約の実績がまだ0件のときは、どちらの数え方でも 30% で仮置き
+      PLAN.mode === 'done' && c.deal
         ? { k: 'deal', l: '成約', v: c.deal, b: n2, rn: '成約率', hint: ex2 ? '二次実施' + n2 + '件（未記入' + ex2 + '件を含む）から' : '' }
-        : { k: 'deal', l: '成約', v: c.deal, b: n2, rn: '成約率', fixed: PLAN_DEAL_RATE, hint: '実績 ' + c.deal + '/' + n2 }
+        : { k: 'deal', l: '成約', v: c.deal, b: n2, rn: '成約率', fixed: PLAN_DEAL_RATE, hint: c.deal ? '実績 ' + c.deal + '/' + n2 : '成約の実績がまだないので仮置き' }
     ];
-    var ok = P.every(function (x, i) { return !i || (x.v > 0 && x.b > 0); });
+    var ok = P.every(function (x, i) { return !i || !!x.fixed || (x.v > 0 && x.b > 0); });
     var need = [], v = g;
     for (var i = P.length - 1; i >= 0; i--) { need[i] = v; if (i) v = v / (P[i].fixed || Math.min(1, P[i].v / P[i].b)); }
     var shown = need.map(function (x, i) { return i === P.length - 1 ? g : Math.ceil(x - 1e-9); });
