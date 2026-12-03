@@ -153,6 +153,8 @@ main { padding: 14px 16px calc(96px + env(safe-area-inset-bottom)); max-width: 1
 .msgline { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); }
 .msgline button { border: 0; background: none; color: var(--sky); text-decoration: underline; text-underline-offset: 3px; font-size: 12.5px; padding: 6px 0; cursor: pointer; white-space: nowrap; }
 .msgline b { color: var(--ink); }
+.qbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--yellow-soft); color: var(--ink); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; line-height: 1.5; }
+.qbar button { flex: none; border: 0; border-radius: 999px; background: var(--navy); color: #fff; font-weight: 700; font-size: 12.5px; padding: 8px 12px; cursor: pointer; }
 .note { border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.55; }
 .note.ok { background: var(--ok-soft); color: var(--ok); }
 .note.warn { background: var(--warn-soft); color: var(--warn); }
@@ -268,6 +270,7 @@ table.msg th { font-size: 12px; color: var(--muted); font-weight: 700; }
       <button class="icon-btn" data-reload aria-label="最新にする"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></button>
     </header>
     <main>
+      <div class="qbar" id="qbar" role="status" hidden></div>
       <section id="v-today">
         <div class="hero" id="hero">
           <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="10"/><circle id="ringArc" cx="50" cy="50" r="42" fill="none" stroke="#fdc805" stroke-width="10" stroke-linecap="round" stroke-dasharray="0 264" opacity="0"/></svg>
@@ -344,19 +347,22 @@ let KEY = '';
 let D = null;            // サーバーから来たデータ
 let pend = new Map();    // 取り消しを待っている操作 id → {timer, run}
 const sending = new Set();   // サーバーに送っている途中の id（カードを出さない）
-const hidden = id => pend.has(id) || sending.has(id);
+const hidden = id => pend.has(id) || sending.has(id) || sendQ().some(x => x.id === id);
 let lastOpened = '';
 
 // ---- サーバーとのやり取り ----
 async function api(action, body = {}, tries = 2, keepalive = false) {
   if (DEMO) return demoApi(action, body);
   keepalive = keepalive || document.visibilityState === 'hidden';   // Instagram に移る瞬間に送る分も届くように
-  let res;
+  // 2026-12-03 返事が来ないまま止まる（iPhoneでInstagramに切り替えた瞬間など）と、送信待ちがずっと動かなかった。90秒で打ち切ってやり直す
+  const ac = typeof AbortController === 'function' ? new AbortController() : null, to = ac ? setTimeout(() => ac.abort(), 90000) : 0;
+  let res, j;
   try {
-    res = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ action, key: KEY }, body)), keepalive, redirect: 'follow' });
-  } catch (e) { if (tries > 0) { await sleep(1500); return api(action, body, tries - 1); } return { ok: false, error: 'net' }; }
-  let j; try { j = await res.json(); } catch (e) { return { ok: false, error: 'server' }; }
-  if (!j.ok && j.error === 'busy' && tries > 0) { await sleep(3000); return api(action, body, tries - 1); }
+    res = await fetch(API, Object.assign({ method: 'POST', body: JSON.stringify(Object.assign({ action, key: KEY }, body)), keepalive, redirect: 'follow' }, ac ? { signal: ac.signal } : {}));
+    try { j = await res.json(); } catch (e) { return { ok: false, error: 'server' }; }
+  } catch (e) { clearTimeout(to); if (tries > 0) { await sleep(1500); return api(action, body, tries - 1, keepalive); } return { ok: false, error: 'net' }; }
+  finally { clearTimeout(to); }
+  if (!j.ok && j.error === 'busy' && tries > 0) { await sleep(3000); return api(action, body, tries - 1, keepalive); }
   return j;
 }
 const ERR = { key: 'このURLでは開けません。運営からもらった専用URLで開き直してください。', net: '通信できませんでした。電波のよいところでもう一度。',
@@ -493,16 +499,17 @@ function later(c, el, label, run) {
 }
 function updateBadge() { const n = D.cards.filter(c => !hidden(c.id)).length; $$('[data-badge]').forEach(b => { b.hidden = !n; b.textContent = n; }); }
 
+// 2026-12-03 カードの「送信済み」も「送った！」と同じ送信待ち（端末に残して、届くまで何度でも）に入れる。
+// 前は通信が切れると、Instagramを見ている間にカードがこっそり戻り、記入されないまま期限切れになることがあった
 function onSent(c, el) {
   const msg = letterOf(c);
   later(c, el, '送信済みにしました', async () => {
-    const j = await api('sent', { id: c.id, msg });
-    if (j.ok) {
-      D.cards = D.cards.filter(x => x.id !== c.id);
-      if (j.kind === 'ok' && j.row) { D.stats.today = j.todaySent; D.stats.month++; D.stats.total++; }
-      ls.set('tg_defmsg', msg); ls.del('tg_open_' + c.id); ls.del('tg_name_' + c.id); ls.del('tg_msg_' + c.id);
-      afterSend(j);
-    } else { toast(errMsg(j)); if (j.error === 'id' || j.error === 'state') setTimeout(load, 300); }
+    if (D && D.stats.today >= D.limit) { toast(ERR.limit); return; }
+    setSendQ(sendQ().filter(x => x.id !== c.id).concat([{ a: 'sent', id: c.id, u: c.user, msg, t: Date.now(), d: D ? D.today : '' }]));
+    ls.set('tg_defmsg', msg); ls.del('tg_open_' + c.id); ls.del('tg_name_' + c.id); ls.del('tg_msg_' + c.id);
+    if (D) { D.stats.today++; D.stats.month++; D.stats.total++; }
+    afterSend({});
+    await flushSendQ();
   });
 }
 function afterSend(j) {
@@ -511,7 +518,7 @@ function afterSend(j) {
   if (n >= D.limit) { burst(); showOver('🎉', '今日の送信完了！', '<p>' + n + '通 送りました。おつかれさまでした！ 1日' + D.limit + '通までにしているのは、アカウントを守るためです。続きは明日。</p>', 'OK'); return; }
   const k = 'tg_rest_' + D.today + '_' + Math.floor(n / 15);
   if (n > 0 && n % 15 === 0 && !ls.get(k, '')) { ls.set(k, '1'); showOver('☕', 'ひと休みしよう', '<p>' + n + '通 送りました！ 続けて送りすぎると、Instagramに止められることがあります。<b>少し時間をあけてから</b>続きを送ってください。</p>', '続ける'); }
-  if (!D.cards.length && n < D.limit) burst();
+  if (!D.cards.filter(c => !hidden(c.id)).length && n < D.limit) burst();
 }
 
 function doSkip(c, el, reason) {
@@ -570,7 +577,7 @@ function bindFind() {
     $('#q').value = q;
     const seq = ++findSeq, res = $('#res');
     clearTimeout(findSlow);
-    if (sendQ().some(x => x.u === q)) { res.innerHTML = '<div class="note ok"><div class="big">記入中です</div>@' + esc(q) + ' は「送った！」を押したところです。</div>'; return; }
+    if (sendQ().some(x => x.a !== 'sent' && x.u === q)) { res.innerHTML = '<div class="note ok"><div class="big">記入中です</div>@' + esc(q) + ' は「送った！」を押したところです。</div>'; return; }
     res.innerHTML = '<div class="skel" style="height:80px"></div><div class="wait">@' + esc(q) + ' を調べています…</div>';
     findSlow = setTimeout(() => { const w = $('.wait', res); if (w && seq === findSeq) w.textContent = 'みんなのリストと照らし合わせています。あと少し…'; }, 3500);
     const j = await api('check', { q });
@@ -600,29 +607,55 @@ function restoreFind() {
   } catch (e) {}
 }
 
-// 「送った！」は待たせない：端末の送信待ちに入れて、すぐ「記入しました」にする。サーバーへは後ろで送る（届くまで何度でも）
+// 「送った！」・カードの「送信済み」は待たせない：端末の送信待ちに入れて、すぐ「記入しました」にする。サーバーへは後ろで送る（届くまで何度でも）
+// 項目：{a:'add'|'sent', u, id, msg, day, t, d}（a が無いのは前の版の「送った！」）
 function sendQ() { try { return JSON.parse(ls.get('tg_sendq', '[]')) || []; } catch (e) { return []; } }
-function setSendQ(a) { if (a.length) ls.set('tg_sendq', JSON.stringify(a)); else ls.del('tg_sendq'); }
-function undoCount() { if (D) { D.stats.today = Math.max(0, D.stats.today - 1); D.stats.month = Math.max(0, D.stats.month - 1); D.stats.total = Math.max(0, D.stats.total - 1); render(); } }
-let qBusy = false;
+function setSendQ(a) { if (a.length) ls.set('tg_sendq', JSON.stringify(a)); else ls.del('tg_sendq'); renderQBar(); }
+const qKey = it => it.a === 'sent' ? 'i:' + it.id : 'u:' + it.u;
+// 今日の数に入っている送信待ち（前の日に送った分を記入するものは今日に数えない）
+const qToday = q => q.filter(x => !x.day && (!x.d || !D || x.d === D.today)).length;
+function undoCount(it) { if (D) { if (!it || !it.day) D.stats.today = Math.max(0, D.stats.today - 1); D.stats.month = Math.max(0, D.stats.month - 1); D.stats.total = Math.max(0, D.stats.total - 1); render(); } }
+// もう一度送っても意味がない返事（それ以外＝通信・混雑・サーバーの不調・合言葉の読み違いなどは、端末に残してまた送る）
+const FINAL_ERR = ['limit', 'q', 'msg', 'id', 'state', 'reason'];
+let qBusy = 0, qTimer = 0, qSynced = 0;
 async function flushSendQ() {
-  if (DEMO) { setSendQ([]); return; }
-  if (qBusy || !KEY) return; qBusy = true;
+  if (DEMO) { const ids = sendQ().filter(x => x.a === 'sent').map(x => x.id); if (D) D.cards = D.cards.filter(c => ids.indexOf(c.id) < 0); setSendQ([]); return; }
+  if (!KEY || !sendQ().length) { renderQBar(); return; }
+  if (qBusy && Date.now() - qBusy < 120000) return;   // 2分たっても終わらないのは止まっている（前はここで永久に止まった）
+  qBusy = Date.now(); clearTimeout(qTimer); renderQBar();
+  let sent = 0, done = 0;
   try {
     for (const it of sendQ()) {
-      const r = await api('addSelf', { q: it.u, msg: it.msg }, 3, true);
-      if (!r.ok && (r.error === 'net' || r.error === 'busy' || r.error === 'server')) break;   // また後で
-      setSendQ(sendQ().filter(x => x.u !== it.u));
-      if (r.ok && r.kind === 'ok') { if (D && r.todaySent) { D.stats.today = Math.max(r.todaySent, D.stats.today); saveCache(); } }
+      const r = it.a === 'sent' ? await api('sent', { id: it.id, msg: it.msg }, 3, true) : await api('addSelf', Object.assign({ q: it.u, msg: it.msg }, it.day ? { day: it.day } : {}), 3, true);
+      if (!r.ok && FINAL_ERR.indexOf(r.error) < 0) break;   // また後で（端末に残す）
+      setSendQ(sendQ().filter(x => qKey(x) !== qKey(it))); done++;
+      if (it.a === 'sent') {
+        if (D && (r.ok || r.error === 'id' || r.error === 'state')) D.cards = D.cards.filter(x => x.id !== it.id);
+        if (r.ok) { sent++; if (r.others) toast('記録しました（ほかの人も送っていた相手でした）'); if (r.kind === 'already' || !r.row) undoCount(it); }
+        else { toast('@' + (it.u || '') + '：' + errMsg(r)); undoCount(it); if (r.error === 'id' || r.error === 'state') setTimeout(load, 300); }
+        continue;
+      }
+      if (r.ok && r.kind === 'ok') sent++;
       else if (r.ok && r.stopped) {
-        if (r.kind === 'mine') { undoCount(); continue; }   // もう自分の行がある（二重には書かない）
+        if (r.kind === 'mine') { undoCount(it); continue; }   // もう自分の行がある（二重には書かない。前に届いていた分）
         const why = r.kind === 'others' ? (r.by ? r.by + 'さんが' : 'ほかの人が') + '先に送っていました' : r.kind === 'assigned' ? 'ほかの人に配布中の相手でした' : '運営がもう送った相手でした';
         showOver('⚠️', '@' + esc(it.u) + ' は記入しませんでした', '<p>' + esc(why) + '。共有顧客リストには書いていません（手で書かないでください）。</p>', 'OK');
-        undoCount();
-      } else { toast('@' + it.u + '：' + errMsg(r)); undoCount(); }
+        undoCount(it);
+      } else { toast('@' + it.u + '：' + errMsg(r)); undoCount(it); }
     }
-  } finally { qBusy = false; }
-  if (sendQ().length) setTimeout(flushSendQ, 20000);
+  } finally { qBusy = 0; }
+  renderQBar();
+  if (sendQ().length) qTimer = setTimeout(flushSendQ, 20000);
+  else if (done && Date.now() - qSynced > 30000 && !pend.size) { qSynced = Date.now(); load(); }   // 全部届いたら、サーバーの本当の数に合わせる
+}
+// 送信待ちが残っているあいだは上に出す（「記入したつもり」で止まらないように）
+function renderQBar() {
+  const b = $('#qbar'); if (!b) return;
+  const n = DEMO ? 0 : sendQ().length;
+  b.hidden = !n; if (!n) return;
+  b.innerHTML = '<span>⏳ 共有顧客リストへの記入待ち <b>' + n + '</b>件' + (qBusy ? '（記入中…）' : '（電波が戻るか、次にこの画面を開いたときに自動で記入します）') + '</span>' +
+    (qBusy ? '' : '<button type="button" id="qNow">いま記入する</button>');
+  const x = $('#qNow'); if (x) x.onclick = () => { qBusy = 0; flushSendQ(); };
 }
 
 function showFind(j, st) {
@@ -639,7 +672,8 @@ function showFind(j, st) {
     return;
   }
   let L = (st && st.L) || ls.get('tg_defmsg', DEF_MSG), name = (st && st.name != null) ? st.name : (j.dmName || shortName(j.disp) || '');
-  const keep = () => saveFind({ j, L, name });
+  const day = (st && st.day) || 0;   // 前に送ったのに共有顧客リストに載っていなかった相手（2026-12-03）
+  const keep = () => saveFind({ j, L, name, day });
   const head = j.kind === 'excluded'
     ? '<div class="note y"><div class="big">まだ誰も送っていません</div>ただし、リストでは対象外にしていた相手です（' + esc(j.why || '') + '）。プロフィールを見て決めてください。</div>'
     : '<div class="note ok"><div class="big">まだ誰も送っていません！</div>送ったら「送った！」を押すと、共有顧客リストに記入されます。</div>';
@@ -647,21 +681,23 @@ function showFind(j, st) {
     '<div class="lbl">文章</div>' + tplPicker(L) + '<div class="lbl">宛名（〇〇様 の部分）</div><input class="inp" id="fName" value="' + esc(name) + '" placeholder="例：はなこ">' +
     '<details><summary style="cursor:pointer;font-size:13px;color:var(--sky);padding:6px 0">文章を見る</summary><div class="preview" id="fPrev"></div></details>' +
     '<a class="btn go" id="fGo" href="' + dmUrl(u) + '" target="_blank" rel="noopener">コピーしてInstagramを開く</a>' +
-    '<button class="btn yes" id="fSent" type="button">送った！（共有顧客リストに記入）</button>';
+    '<div class="lbl">送った日 <small style="font-weight:400;color:var(--muted)">前に送ったのにリストに無かった人は、その日を選ぶ</small></div><div class="seg-pick days">' + [0, 1, 2, 3].map(k => '<button type="button" data-day="' + k + '" aria-pressed="' + (k === day) + '">' + ['今日', '昨日', 'おととい', '3日前'][k] + '</button>').join('') + '</div>' +
+    '<button class="btn yes" id="fSent" type="button">' + (day ? '送った！（' + ['', '昨日', 'おととい', '3日前'][day] + 'の日付で記入）' : '送った！（共有顧客リストに記入）') + '</button>';
   const draw = () => { $('#fPrev').innerHTML = previewHtml(L, name || '〇〇'); };
   draw();
-  $$('.seg-pick button', res).forEach(b => b.onclick = () => { L = b.dataset.l; $$('.seg-pick button', res).forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); keep(); });
+  $$('.seg-pick:not(.days) button', res).forEach(b => b.onclick = () => { L = b.dataset.l; $$('.seg-pick:not(.days) button', res).forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); keep(); });
+  $$('.seg-pick.days button', res).forEach(b => b.onclick = () => { saveFind({ j, L, name, day: +b.dataset.day }); showFind(j, { L, name, day: +b.dataset.day }); });
   $('#fName').oninput = e => { name = e.target.value.trim(); draw(); keep(); };
   $('#fGo').onclick = e => {
     if (!name) { e.preventDefault(); $('#fName').focus(); toast('宛名（お名前）を入れてください'); return; }
     toast(copyText(buildText(L, name)) ? 'コピーしました。Instagramで貼り付けて送ってね' : 'コピーできませんでした');
   };
   $('#fSent').onclick = () => {
-    if (D && D.stats.today >= D.limit) { toast(ERR.limit); return; }
-    setSendQ(sendQ().filter(x => x.u !== u).concat([{ u, msg: L, t: Date.now() }]));
+    if (!day && D && D.stats.today >= D.limit) { toast(ERR.limit); return; }
+    setSendQ(sendQ().filter(x => x.a === 'sent' || x.u !== u).concat([Object.assign({ a: 'add', u, msg: L, t: Date.now(), d: D ? D.today : '' }, day ? { day } : {})]));
     ls.set('tg_defmsg', L); saveFind(null);
-    if (D) { D.stats.today++; D.stats.month++; D.stats.total++; render(); }
-    res.innerHTML = '<div class="note ok"><div class="big">記入しました！</div>@' + esc(u) + ' を共有顧客リストに足しています（数秒で入ります）。次の人のユーザー名を貼ってね。</div>';
+    if (D) { if (!day) D.stats.today++; D.stats.month++; D.stats.total++; render(); }
+    res.innerHTML = '<div class="note ok"><div class="big">記入しました！</div>@' + esc(u) + ' を共有顧客リストに足しています（数秒で入ります）。' + (day ? '' : '次の人のユーザー名を貼ってね。') + '</div>';
     $('#q').value = ''; afterSend({});
     flushSendQ();
   };
@@ -731,7 +767,7 @@ async function load() {
     return;
   }
   D = j; loadedAt = Date.now();
-  D.stats.today += sendQ().length;   // まだ届いていない「送った！」の分
+  { const q = sendQ(); D.stats.today += qToday(q); D.stats.month += q.length; D.stats.total += q.length; }   // まだ届いていない「送った！」「送信済み」の分
   render(); saveCache(); firstRun(); restoreFindOnce(); flushSendQ();
 }
 // 前回の中身を端末に置いて、開いた瞬間に出す（サーバーの返事は数秒かかるため。届いたら差し替える）
@@ -752,6 +788,7 @@ document.addEventListener('visibilitychange', () => {
     flushSendQ();
     return;
   }
+  if (sendQ().length) { if (qBusy && Date.now() - qBusy > 20000) qBusy = 0; flushSendQ(); }   // 戻ってきたら、止まっていた送信待ちを送り直す
   if (lastOpened) {   // Instagram から戻ってきた
     const el = $('.card[data-id="' + lastOpened + '"]');
     if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('送れたら「送信済み」を押してね'); }
@@ -760,6 +797,9 @@ document.addEventListener('visibilitychange', () => {
   if (Date.now() - loadedAt > 5 * 60 * 1000 && !pend.size) load();
 });
 
+window.addEventListener('online', () => { qBusy = 0; flushSendQ(); });
+window.addEventListener('pageshow', () => flushSendQ());
+window.addEventListener('pagehide', () => flushSendQ());
 $$('[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 $$('[data-reload]').forEach(b => b.onclick = () => { load(); if (!$('#v-me').hidden && $('#meFrame')) loadMe(true); });
 $('#scrim').onclick = () => { closeSheet(); renderCards(); };
