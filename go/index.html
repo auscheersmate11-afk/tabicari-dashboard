@@ -613,9 +613,17 @@ function restoreFind() {
 function sendQ() { try { return JSON.parse(ls.get('tg_sendq', '[]')) || []; } catch (e) { return []; } }
 function setSendQ(a) { if (a.length) ls.set('tg_sendq', JSON.stringify(a)); else ls.del('tg_sendq'); renderQBar(); }
 const qKey = it => it.a === 'sent' ? 'i:' + it.id : 'u:' + it.u;
+// 送信待ちが「何日前に送った分か」：押した日（日本時間）から数える。次の日以降に記入するときも、押した日の日付で記入する（2026-12-04 朝に前の日の分が今日に数えられて上限で止まったため）
+const ymdJst = ms => { const p = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(ms)); const g = t => (p.find(x => x.type === t) || {}).value; return g('year') + '/' + g('month') + '/' + g('day'); };
+const ymdMs = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+function qBack(it) {
+  const pressed = it.t ? ymdJst(it.t) : (it.d || ''), today = todayJst();
+  const late = pressed && pressed < today ? Math.round((ymdMs(today) - ymdMs(pressed)) / 864e5) : 0;
+  return Math.min(3, (+it.day || 0) + late);
+}
 // 今日の数に入っている送信待ち（前の日に送った分を記入するものは今日に数えない）
-const qToday = q => q.filter(x => !x.day && (!x.d || !D || x.d === D.today)).length;
-function undoCount(it) { if (D) { if (!it || !it.day) D.stats.today = Math.max(0, D.stats.today - 1); D.stats.month = Math.max(0, D.stats.month - 1); D.stats.total = Math.max(0, D.stats.total - 1); render(); } }
+const qToday = q => q.filter(x => !qBack(x)).length;
+function undoCount(it) { if (D) { if (!it || !qBack(it)) D.stats.today = Math.max(0, D.stats.today - 1); D.stats.month = Math.max(0, D.stats.month - 1); D.stats.total = Math.max(0, D.stats.total - 1); render(); } }
 // もう一度送っても意味がない返事（それ以外＝通信・混雑・サーバーの不調・合言葉の読み違いなどは、端末に残してまた送る）
 const FINAL_ERR = ['limit', 'q', 'msg', 'id', 'state', 'reason'];
 let qBusy = 0, qTimer = 0, qSynced = 0;
@@ -627,10 +635,13 @@ async function flushSendQ() {
   let sent = 0, done = 0;
   try {
     for (const it of sendQ()) {
-      const r = it.a === 'sent' ? await api('sent', { id: it.id, msg: it.msg }, 3, true) : await api('addSelf', Object.assign({ q: it.u, msg: it.msg }, it.day ? { day: it.day } : {}), 3, true);
+      // 前の日に押した分は、その日の日付で記入（今日の数・今日の上限に入れない）。カードの「送信済み」も addSelf の day で記入すると、台帳も送信済になる
+      const back = qBack(it), late = it.a === 'sent' && back > 0 && it.u;
+      const r = it.a === 'sent' && !late ? await api('sent', { id: it.id, msg: it.msg }, 3, true) : await api('addSelf', Object.assign({ q: it.u, msg: it.msg }, back ? { day: back } : {}), 3, true);
       if (!r.ok && FINAL_ERR.indexOf(r.error) < 0) break;   // また後で（端末に残す）
       setSendQ(sendQ().filter(x => qKey(x) !== qKey(it))); done++;
-      if (it.a === 'sent') {
+      if (late && D) D.cards = D.cards.filter(x => x.id !== it.id);
+      if (it.a === 'sent' && !late) {
         if (D && (r.ok || r.error === 'id' || r.error === 'state')) D.cards = D.cards.filter(x => x.id !== it.id);
         if (r.ok) { sent++; if (r.others) toast('記録しました（ほかの人も送っていた相手でした）'); if (r.kind === 'already' || !r.row) undoCount(it); }
         else { toast('@' + (it.u || '') + '：' + errMsg(r)); undoCount(it); if (r.error === 'id' || r.error === 'state') setTimeout(load, 300); }
