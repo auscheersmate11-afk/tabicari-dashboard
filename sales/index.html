@@ -325,10 +325,14 @@ p { margin: 0; }
   function tally(csv, since, today) {
     var t = parseCsv(csv), head = (t[0] || []).map(function (h) { return String(h).replace(/^[①-⑳]\s*/, '').replace(/\s+/g, ''); });
     function col(re, fb) { for (var i = 0; i < head.length; i++) if (re.test(head[i])) return i; return fb; }
-    var c = { d: 0, m: col(/^メッセージ$/, 4), rep: col(/^返信$/, 5), book: col(/^日程確定$/, 7), n1: col(/^一次面談実施$/, 8), n2w: col(/^二次面談希望$/, 9), n2: col(/^二次面談実施$/, 10), won: col(/^成約$/, 11) };
-    var o = { sent: 0, rep: 0, book: 0, n1: 0, n2w: 0, n2: 0, won: 0, w7: 0 };
+    var c = { d: 0, m: col(/^メッセージ$/, 4), rep: col(/^返信$/, 5), book: col(/^日程確定$/, 7), n1: col(/^一次面談実施$/, 8), n2w: col(/^二次面談希望$/, 9), n2: col(/^二次面談実施$/, 10), won: col(/^成約$/, 11), d2: col(/^二次面談日時$/, -1), d1: col(/^面談予約日$/, -1) };
+    var o = { sent: 0, rep: 0, book: 0, n1: 0, n2w: 0, n2: 0, won: 0, w7: 0, up1: [], up2: [] };
     var w0 = new Date(today); w0.setDate(w0.getDate() - 7); var W0 = ymd(w0), T = ymd(today);
     t.slice(1).forEach(function (r) {
+      // この先の面談予定（顧客リストの「面談予約日」「二次面談日時」から自動。まだ実施になっていない人だけ）
+      var u1 = c.d1 >= 0 ? normDate(r[c.d1]) : '', u2 = c.d2 >= 0 ? normDate(r[c.d2]) : '';
+      if (u1 && u1 >= T && ok(r[c.book]) && !ok(r[c.n1])) o.up1.push(u1);
+      if (u2 && u2 >= T && !ok(r[c.n2])) o.up2.push(u2);
       if (!isSent(r[c.m])) return;
       var d = normDate(r[c.d]);
       if (d && d < since) return;
@@ -532,7 +536,7 @@ p { margin: 0; }
     document.getElementById('goals').insertAdjacentHTML('beforeend', '<p class="goal-help">目標と今月の成約数は＋−で変えられます。必要な数はその場で計算し直します（この端末に月ごとに保存）。' + (G.edited ? '<button type="button" id="resetGoals">初期値に戻す</button>' : '') + (G.tabiAuto == null ? '<br>旅キャリの今月の成約数は自動で数えられないので、＋−で合わせてください。' : '') + '</p>');
     document.getElementById('notes').innerHTML = [
       '旅キャリの数字は共有顧客リストを開いたときに読み込みます（' + md(tb.since) + '以降に送った分、運営ボードの「リスト別の成果」と同じ数え方）。',
-      'この先の面談予定・広告経由の結果・営業代行の実績は data.json の手入力です（最終更新 ' + md(CONF.updated) + '）。予定は日付が過ぎると自動で外れます。月が変わると自動でその月の表示になります。',
+      '旅キャリの実績とこの先の面談予定は共有顧客リスト（面談予約日・二次面談日時）から自動、今月より前の成約数は毎日自動で更新しています（最終 ' + md(CONF.updated) + '）。広告経由の結果・営業代行の実績だけは報告をもとに手で更新しています。月が変わると自動でその月の表示になります。',
       '転換率は ' + md(tb.since) + ' からの累計で計算しています（件数が多いほどブレが小さいため）。',
       'まだ件数が少ないので、1〜2件の結果で転換率が大きく変わります。特に二次 → 成約と広告経由のチーム実績は参考程度に。'
     ].map(function (s) { return '<li>' + s + '</li>'; }).join('');
@@ -546,6 +550,7 @@ p { margin: 0; }
       CONF = a[0];
       var today = new Date(); today.setHours(0, 0, 0, 0);
       DATA = tally(a[1], CONF.tabi.since, today);
+      if (DATA.up1.length || DATA.up2.length) { CONF.tabi.upcoming1 = DATA.up1.sort(); CONF.tabi.upcoming2 = DATA.up2.sort(); }
       document.getElementById('tabiNote').hidden = false;
       render();
       var d = new Date(); stamp.textContent = (DEMO ? 'サンプル表示 ' : '') + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ' 読み込み';

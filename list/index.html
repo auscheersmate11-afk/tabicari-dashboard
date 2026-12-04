@@ -406,8 +406,20 @@ h2, p { margin:0; }
     ['2026-11-26', 69.37]                        // 11/26 第1弾 約$37・第2弾 約$33.7
   ];
   var USE_UNTIL = '2026-11-26';                  // USE に入っている最後の日（リストの追加日）
-  var PREPAID = { left: 129.63, until: '2026-12-11', next: '2026-12-12', plan: 199 };
+  var PREPAID = { left: 129.63, until: '2026-12-11', next: '2026-12-12', plan: 199, used: 0, from: '' };
   var UNIT_ROW = 69.37 / 1352;                   // 11/26 の実績：1行あたり（推定用）
+  var COST_UPDATED = '';
+  // ↑は予備。ふだんは同じフォルダの apify.json（毎日自動で Apify コンソールから書き換え）を読んで上書きする
+  function applyApify(j) {
+    if (!j || !j.use || !j.invoices) return;
+    INVOICES = j.invoices; USE = j.use; USE_UNTIL = j.use_until || USE_UNTIL; COST_UPDATED = j.updated || '';
+    var p = j.period || {};
+    PREPAID = { left: p.left != null ? p.left : PREPAID.left, until: p.to || PREPAID.until, next: p.next || PREPAID.next, plan: p.plan || PREPAID.plan, used: p.used || 0, from: p.from || '' };
+  }
+  function monthsUsed() {   // 月ごとの使用額（USE から）
+    var m = {}; USE.forEach(function (x) { var k = x[0].slice(0, 7); m[k] = (m[k] || 0) + x[1]; });
+    return Object.keys(m).sort().map(function (k) { return { k: k, v: m[k] }; });
+  }
   var PLAN = { daily: 3, sunday: 32, cap: 250, row: 0.055, a: 0.2, reply: 0.022 };   // これから：毎日23:43 $3・日曜21:13 $32・月$250、1件$0.055・A1件$0.2、返信率（実績が少ないとき）2.2%
   var PER_PERSON_MAX = 40;                       // 1人1日の上限（2026-11-27〜）
   var PHASES = [
@@ -607,7 +619,8 @@ h2, p { margin:0; }
     var pn = paidNow();
     $('kCost').innerHTML = yen(pn.paid + pn.est) + '<small>' + usd(pn.paid + pn.est) + (pn.est ? '（請求書＋推定）' : '（請求書の合計）') + '</small>';
     var m = planMonth();
-    $('kCostM').innerHTML = '約' + yen(m) + '<small>$' + Math.round(m) + ' / 月・上限 $' + PLAN.cap + '</small>';
+    var ms = monthsUsed(), cur = S.today.slice(0, 7), mNow = 0; ms.forEach(function (x) { if (x.k === cur) mNow = x.v; });
+    $('kCostM').innerHTML = '約' + yen(m) + '<small>$' + Math.round(m) + ' / 月・上限 $' + PLAN.cap + '・' + (+cur.slice(5)) + '月の使用 ' + usd(mNow) + '</small>';
   }
 
   function drawCost() {
@@ -617,12 +630,12 @@ h2, p { margin:0; }
     $('cTot').textContent = yen(paid);
     $('cTotUsd').textContent = usd(paid);
     $('cTotSub').innerHTML = 'リストに使った分 <b>' + yen(used) + '</b>（' + usd(used) + '）／ 前払いの残り <b>' + yen(left) + '</b>（' + PREPAID.until.slice(5).replace('-', '/') + 'まで使える）';
-    var oct = costOf('oct').all, nov = costOf('apify').all, col = { oct: 'var(--h3)', nov: 'var(--sky)', left: 'var(--gold)' };
+    var MC = ['var(--h3)', 'var(--sky)', 'var(--h2)', 'var(--faint)'], ms = monthsUsed(), estA = costOf('apify').est;
+    if (estA > 0 && ms.length) ms[ms.length - 1].v += estA;   // まだ apify.json に入っていない分（推定）は最後の月に
     function seg(v, c, i) { return v > 0 ? '<i style="width:' + (v / paid * 100).toFixed(2) + '%;background:' + c + ';animation-delay:' + i * .12 + 's"></i>' : ''; }
-    $('cBar').innerHTML = seg(oct, col.oct, 0) + seg(nov, col.nov, 1) + seg(left, col.left, 2);
-    $('cLg').innerHTML = '<span><i style="background:' + col.oct + '"></i>10月 Apify <b>' + yen(oct) + '</b></span>' +
-      '<span><i style="background:' + col.nov + '"></i>11/26〜 Apify <b>' + yen(nov) + '</b></span>' +
-      '<span><i style="background:' + col.left + '"></i>前払いの残り <b>' + yen(left) + '</b></span>';
+    $('cBar').innerHTML = ms.map(function (m, i) { return seg(m.v, MC[i % MC.length], i); }).join('') + seg(left, 'var(--gold)', ms.length);
+    $('cLg').innerHTML = ms.map(function (m, i) { return '<span><i style="background:' + MC[i % MC.length] + '"></i>' + (+m.k.slice(5)) + '月 Apify <b>' + yen(m.v) + '</b></span>'; }).join('') +
+      '<span><i style="background:var(--gold)"></i>前払いの残り <b>' + yen(left) + '</b></span>';
 
     // 時期ごと
     var bestK = '', bestV = Infinity;
@@ -648,6 +661,7 @@ h2, p { margin:0; }
     $('costNote').innerHTML = '金額は Apify の請求書（' + INVOICES.map(function (x) { return x[0].slice(5).replace('-', '/') + ' ' + usd(x[1]); }).join('・') + '）と日別の使用額から。' +
       '9/1〜10/11 の分は Apify の有料プランを始める前で、費用の記録が見つからないため ¥0 と推定しています。返信者のフォロー一覧（11/9〜）はブラウザで取っているので Apify の費用はかかっていません。' +
       USE_UNTIL.slice(5).replace('-', '/') + 'より後に Apify で足した行は、11/26 の実績（1行 ' + usd(UNIT_ROW, 3) + '）で推定しています。' +
+      (COST_UPDATED ? '使用額は毎日自動で Apify から読み直しています（最終 ' + COST_UPDATED.slice(5).replace('-', '/') + '）。' : '') +
       '「送信 → 返信」は共有顧客リストに載った人を、どの時期に足したリストの人かで分けたもの（全期間）。10月にまとめて取ったリストは安い代わりに返信率が低く、返信1件あたりで比べると差がはっきり出ます。';
   }
 
@@ -674,7 +688,7 @@ h2, p { margin:0; }
       ro('この追加が続くと、A がなくなるのは', dA, 'A を1日 ' + fmt(use.A) + '件配って ' + fmt(pp.A) + '件足す') +
       ro('A・B・C ぜんぶがなくなるのは', dAll, '1日 ' + fmt(uAll) + '件配って ' + fmt(pp.all) + '件足す');
     $('aheadNote').innerHTML = 'Apify は Scale プラン（月 $' + PREPAID.plan + '、同じ額の使用枠つき）。使用枠を超えた分だけ追加で払うので、月の支払いは $' + PREPAID.plan + '〜$' + PLAN.cap + '。' +
-      '毎回 Apify の請求期間（12日〜翌11日）の使用額を見て、$' + PLAN.cap + ' を超えそうなら止めます。' + PREPAID.until.slice(5).replace('-', '/') + 'までは前払いの残り（' + usd(PREPAID.left) + '）の中に収まる見込みです。' +
+      '毎回 Apify の請求期間（12日〜翌11日）の使用額を見て、$' + PLAN.cap + ' を超えそうなら止めます。' + (PREPAID.used ? 'いまの請求期間（' + md(PREPAID.from) + '〜' + md(PREPAID.until) + '）の使用額は ' + usd(PREPAID.used) + ' / 上限 $' + PLAN.cap + '、前払いの残り ' + usd(PREPAID.left) + '。' : PREPAID.until.slice(5).replace('-', '/') + 'までは前払いの残り（' + usd(PREPAID.left) + '）の中に収まる見込みです。') +
       '1日の配布は 1人 ' + PER_PERSON_MAX + '件が上限（11/27〜）' + (S.people ? '、いま配っている ' + S.people + '人の設定の合計は 1日 ' + fmt(S.setNow) + '件' : '') + '。';
   }
 
@@ -861,8 +875,10 @@ h2, p { margin:0; }
       txt(url(SRC, '配布台帳', 'select B,D,F,G')),
       srcTab('リスト'),
       srcTab('リスト（B・C）'),
-      txt(url(SRC, '配布先', 'select A,B,C')).catch(function () { return ''; })
+      txt(url(SRC, '配布先', 'select A,B,C')).catch(function () { return ''; }),
+      fetch('apify.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return null; })
     ]).then(function (a) {
+      applyApify(a[5]);
       build(a);
       if (!bound) { bindSim(); bound = true; }
       drawAll();
