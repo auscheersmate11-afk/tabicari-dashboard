@@ -418,12 +418,13 @@ function renderHero() {
   $('#s3').style.width = Math.min(100, Math.max(0, sent - 30) / 10 * 100) + '%';
   const open = D.cards.filter(c => !hidden(c.id)).length;
   $('#hero').classList.toggle('done', sent >= lim);
-  $('#hTitle').innerHTML = sent >= lim ? '今日の送信完了！おつかれさまでした🎉' : '今日のDM あと<span class="num"> ' + left + ' </span>通';
+  // 2026-12-04 菊地さん：40通は「配布リストの上限・1日の目安」。自分で探して送る分（さがす）は上限なし
+  $('#hTitle').innerHTML = sent >= lim ? '目安の' + lim + '通 達成🎉 さがすからは続けて送れます' : '今日のDM あと<span class="num"> ' + left + ' </span>通';
   $('#hMeta').innerHTML = '<span>配布の残り<b>' + open + '</b>件</span><span>今月<b>' + s.month + '</b>/ ' + GOAL_MONTH + '通</span><span>連続<b>' + s.streak + '</b>日</span>';
 }
 
 function cardHtml(c) {
-  const name = nameOf(c), L = letterOf(c), full = D.stats.today >= D.limit;
+  const name = nameOf(c), L = letterOf(c), full = false;   // 2026-12-04 配布されたカードは件数で止めない（配布自体が1日40件まで）
   const hot = c.left <= 0;
   const chips = c.places.map(p => '<span class="chip">' + esc(p) + '</span>').join('') + (hot ? '<span class="chip hot">今日が送信期限</span>' : '');
   let warn = '', acts;
@@ -515,8 +516,8 @@ function onSent(c, el) {
 function afterSend(j) {
   const n = D.stats.today;
   if (j.others) toast('記録しました（ほかの人も送っていた相手でした）');
-  if (n > D.limit) { toast('記入しました。今日は' + D.limit + '通を超えています。アカウントの状態を確認しながらガンガン送っていきましょう'); return; }
-  if (n === D.limit) { burst(); showOver('🎉', '今日の送信完了！', '<p>' + n + '通 送りました。おつかれさまでした！ 1日' + D.limit + '通までにしているのは、アカウントを守るためです。続きは明日。</p>', 'OK'); return; }
+  if (n > D.limit) { toast('記入しました（今日' + n + '通）。アカウントの状態を確認しながらガンガン送っていきましょう'); return; }
+  if (n === D.limit) { burst(); showOver('🎉', '目安の' + n + '通 達成！', '<p>' + n + '通 送りました。おつかれさまでした！</p><p>配布リストは1日' + D.limit + '件までですが、<b>「さがす」で自分で見つけた相手は上限なし</b>で送れます。Instagramに「制限」や「ブロック」の表示が出ていないか確認しながら、少しずつ間をあけて送ってください。</p>', 'OK'); return; }
   const k = 'tg_rest_' + D.today + '_' + Math.floor(n / 15);
   if (n > 0 && n % 15 === 0 && !ls.get(k, '')) { ls.set(k, '1'); showOver('☕', 'ひと休みしよう', '<p>' + n + '通 送りました！ 続けて送りすぎると、Instagramに止められることがあります。<b>少し時間をあけてから</b>続きを送ってください。</p>', '続ける'); }
   if (!D.cards.filter(c => !hidden(c.id)).length && n < D.limit) burst();
@@ -806,7 +807,7 @@ function loadCache() {
 }
 function firstRun() {
   if (ls.get('tg_agree', '')) return;
-  showOver('✈️', '旅キャリGoへようこそ', '<p>' + esc(D.name) + 'さん専用のページです。</p><ul><li>このURLは<b>ほかの人に渡さないで</b>ください</li><li>送り先の情報は外に出さないでください</li><li>DMの送信は自分で押します（アプリは文章のコピーとDM画面を開くところまで）</li><li>1日' + D.limit + '通まで・15通ごとにひと休み</li></ul><p>ホーム画面に追加すると、アプリのように開けます（iPhoneは共有ボタン→「ホーム画面に追加」）。</p>', 'わかりました', () => ls.set('tg_agree', '1'));
+  showOver('✈️', '旅キャリGoへようこそ', '<p>' + esc(D.name) + 'さん専用のページです。</p><ul><li>このURLは<b>ほかの人に渡さないで</b>ください</li><li>送り先の情報は外に出さないでください</li><li>DMの送信は自分で押します（アプリは文章のコピーとDM画面を開くところまで）</li><li>配布リストは1日' + D.limit + '件まで。「さがす」で自分で見つけた相手は上限なし</li><li>15通ごとにひと休み（送りすぎるとInstagramに止められることがあります）</li></ul><p>ホーム画面に追加すると、アプリのように開けます（iPhoneは共有ボタン→「ホーム画面に追加」）。</p>', 'わかりました', () => ls.set('tg_agree', '1'));
 }
 
 document.addEventListener('visibilitychange', () => {
