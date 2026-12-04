@@ -627,6 +627,23 @@ function undoCount(it) { if (D) { if (!it || !qBack(it)) D.stats.today = Math.ma
 // もう一度送っても意味がない返事（それ以外＝通信・混雑・サーバーの不調・合言葉の読み違いなどは、端末に残してまた送る）
 const FINAL_ERR = ['limit', 'q', 'msg', 'id', 'state', 'reason'];
 let qBusy = 0, qTimer = 0, qSynced = 0;
+const qLate = it => it.a === 'sent' && qBack(it) > 0 && !!it.u;
+function qReq(it) {
+  const back = qBack(it);
+  return it.a === 'sent' && !qLate(it) ? ['sent', { id: it.id, msg: it.msg }] : ['addSelf', Object.assign({ q: it.u, msg: it.msg }, back ? { day: back } : {})];
+}
+// 画面を離れる瞬間（Instagram に移る・閉じる）は、順番待ちをせずに全部を一度に送る（2026-12-04）。
+// 前は1件ずつ返事を待っていたので、1件目の途中で止まると残りが次に開くまで届かなかった。返事は待たない（二重に届いてもサーバーは「もう記入済み」と返すだけ。端末の記入待ちは次の flushSendQ で片付く）
+function beaconSendQ() {
+  if (DEMO || !KEY) return;
+  const q = sendQ(), now = Date.now(); let ch = 0;
+  q.forEach(it => {
+    if (it.bt && now - it.bt < 60000) return;
+    const [act, body] = qReq(it);
+    try { fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ action: act, key: KEY }, body)), keepalive: true, redirect: 'follow' }).catch(() => {}); it.bt = now; ch++; } catch (e) {}
+  });
+  if (ch) ls.set('tg_sendq', JSON.stringify(q));
+}
 async function flushSendQ() {
   if (DEMO) { const ids = sendQ().filter(x => x.a === 'sent').map(x => x.id); if (D) D.cards = D.cards.filter(c => ids.indexOf(c.id) < 0); setSendQ([]); return; }
   if (!KEY || !sendQ().length) { renderQBar(); return; }
@@ -636,8 +653,8 @@ async function flushSendQ() {
   try {
     for (const it of sendQ()) {
       // 前の日に押した分は、その日の日付で記入（今日の数・今日の上限に入れない）。カードの「送信済み」も addSelf の day で記入すると、台帳も送信済になる
-      const back = qBack(it), late = it.a === 'sent' && back > 0 && it.u;
-      const r = it.a === 'sent' && !late ? await api('sent', { id: it.id, msg: it.msg }, 3, true) : await api('addSelf', Object.assign({ q: it.u, msg: it.msg }, back ? { day: back } : {}), 3, true);
+      const late = qLate(it), [act, body] = qReq(it);
+      const r = await api(act, body, 3, true);
       if (!r.ok && FINAL_ERR.indexOf(r.error) < 0) break;   // また後で（端末に残す）
       setSendQ(sendQ().filter(x => qKey(x) !== qKey(it))); done++;
       if (late && D) D.cards = D.cards.filter(x => x.id !== it.id);
@@ -796,7 +813,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
     // 閉じる前に、取り消し待ちの操作はすぐ送る
     pend.forEach((p, id) => { clearTimeout(p.timer); pend.delete(id); p.run(); });
-    flushSendQ();
+    beaconSendQ();   // 1件ずつの flushSendQ はここでは使わない（離れた瞬間に止まるため）。戻ってきたら flushSendQ で片付ける
     return;
   }
   if (sendQ().length) { if (qBusy && Date.now() - qBusy > 20000) qBusy = 0; flushSendQ(); }   // 戻ってきたら、止まっていた送信待ちを送り直す
@@ -810,7 +827,7 @@ document.addEventListener('visibilitychange', () => {
 
 window.addEventListener('online', () => { qBusy = 0; flushSendQ(); });
 window.addEventListener('pageshow', () => flushSendQ());
-window.addEventListener('pagehide', () => flushSendQ());
+window.addEventListener('pagehide', () => beaconSendQ());
 $$('[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 $$('[data-reload]').forEach(b => b.onclick = () => { load(); if (!$('#v-me').hidden && $('#meFrame')) loadMe(true); });
 $('#scrim').onclick = () => { closeSheet(); renderCards(); };
