@@ -21,10 +21,13 @@
   const ymd = (s) => { const m = String(s || '').match(/(\d{4})\D(\d{1,2})\D(\d{1,2})/); return m ? m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0') : ''; };
 
   // ① 送信（計算タブ：F=名前key, G=送信フラグ, A=日付）→ 人×月の件数（名前は番号に置き換え）
-  const send = (await g(LOG, sh('計算'), 'select F, year(A), month(A), count(A) where G=1 and A is not null group by F, year(A), month(A)')).slice(1).filter(r => !/菊地/.test(r[0]));   // 菊地さん（運営）は報酬なし
+  // 支払明細に載っている人だけ数える（B=名前, N=送信の照合キー。報酬設定のアポインター一覧と同じ）
+  const mem = (await g(LOG, sh('支払明細') + '&range=B9:N60&headers=0')).filter(r => r[0]);
+  const memB = new Set(mem.map(r => r[0])), memN = new Set(mem.map(r => r[12]).filter(Boolean));
+  const send = (await g(LOG, sh('計算'), 'select F, year(A), month(A), count(A) where G=1 and A is not null group by F, year(A), month(A)')).slice(1).filter(r => memN.has(r[0]));   // 支払明細に載っている人だけ（菊地さんは載っていない）
   const ids = {}; const sendRows = send.map(r => [ids[r[0]] ??= Object.keys(ids).length, ym(r[1], r[2]), num(r[3])]);
   // ② アポ（通知ログ：B=種類, G=ステータス, C=アポインター, A=受信日時）
-  const apo = (await g(LOG, sh('通知ログ'), "select C, year(A), month(A), count(A) where B='アポ確定' and G='確定' group by C, year(A), month(A)")).slice(1).filter(r => !/菊地/.test(r[0]))
+  const apo = (await g(LOG, sh('通知ログ'), "select C, year(A), month(A), count(A) where B='アポ確定' and G='確定' group by C, year(A), month(A)")).slice(1).filter(r => memB.has(r[0]))
     .map(r => [ids[r[0]] ??= Object.keys(ids).length, ym(r[1], r[2]), num(r[3])]);
   // 報酬設定：A5:B10 アポ単価表、B18〜B21 送信報酬
   const set = await g(LOG, sh('報酬設定') + '&range=A5:B30&headers=0');

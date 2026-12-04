@@ -113,8 +113,8 @@
       "wonCount": 0
     },
     "2026-11": {
-      "send": 69340,
-      "sendCount": 6934,
+      "send": 69210,
+      "sendCount": 6921,
       "apo": 36000,
       "apoCount": 18,
       "won": 15000,
@@ -123,9 +123,9 @@
     },
     "2026-12": {
       "send": 0,
-      "sendCount": 690,
-      "apo": 16000,
-      "apoCount": 8,
+      "sendCount": 681,
+      "apo": 14000,
+      "apoCount": 7,
       "won": 0,
       "wonCount": 0,
       "partial": true
