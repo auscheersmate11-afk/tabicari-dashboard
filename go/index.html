@@ -827,7 +827,7 @@ document.addEventListener('visibilitychange', () => {
 
 window.addEventListener('online', () => { qBusy = 0; flushSendQ(); });
 window.addEventListener('pageshow', () => flushSendQ());
-window.addEventListener('pagehide', () => beaconSendQ());
+window.addEventListener('pagehide', () => { pend.forEach((p, id) => { clearTimeout(p.timer); pend.delete(id); p.run(); }); beaconSendQ(); });   // 更新・閉じるときも、取り消し待ちの「送信済み」を記入待ちに入れてから送る
 $$('[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 $$('[data-reload]').forEach(b => b.onclick = () => { load(); if (!$('#v-me').hidden && $('#meFrame')) loadMe(true); });
 $('#scrim').onclick = () => { closeSheet(); renderCards(); };
