@@ -305,7 +305,7 @@ details td.it { font-family:var(--jp); font-weight:500; text-align:left; white-s
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var D, M = [], B = {}, cur;
 
-  fetch('data.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(init).catch(function () {
+  fetch('data.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(init).catch(function () {
     $('app').innerHTML = '<div class="card"><p class="empty">データを読み込めませんでした。少し待ってから読み直してください。</p></div>';
   });
 
@@ -324,7 +324,7 @@ details td.it { font-family:var(--jp); font-weight:500; text-align:left; white-s
     cur = saved && (saved === ALL || B[saved]) ? saved : M[M.length - 1];
     $('month').value = cur;
     $('month').addEventListener('change', function () { pick(this.value); });
-    $('stamp').textContent = D.updated.replace(/-/g, '/') + ' 時点';
+    $('stamp').textContent = D.updated.replace(/-/g, '/') + ' 時点（毎日自動更新）';
     $('legend').innerHTML = CATS.map(function (c) { return '<span><i style="background:' + c.c + '"></i>' + c.label + '</span>'; }).join('');
     $('note').innerHTML = D.notes.map(esc).join('<br>');
     drawChart(); drawMonthTable(); drawOrders(); drawSalesTable(); render(true); initSim();
