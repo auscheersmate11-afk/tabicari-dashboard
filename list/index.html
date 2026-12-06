@@ -295,7 +295,7 @@ h2, p { margin:0; }
     <div class="kv-r">
       <div><span>まだ配っていない A</span><b class="y" id="kA">—</b></div>
       <div><span>B・C（予備）</span><b id="kBC">—</b></div>
-      <div><span>1日平均の配布（直近7日）</span><b id="kDist">—</b></div>
+      <div><span>1日の配布（今の設定）</span><b id="kDist">—</b></div>
       <div><span><i class="live"></i>今日追加された</span><b id="kToday">—</b></div>
       <div><span>これまでに払った費用</span><b class="y" id="kCost">—</b></div>
       <div><span>これからの費用（1か月）</span><b id="kCostM">—</b></div>
@@ -306,7 +306,7 @@ h2, p { margin:0; }
     <div class="hd"><div><span class="e">Stock by rank</span><h2>ランク別の残りと、あと何日もつか</h2></div>
       <div class="r"><span><i style="background:var(--gold)"></i>足した</span><span><i style="background:var(--h2)"></i>配った</span><span>直近14日</span></div></div>
     <div class="stk" id="stk"><div class="fail">読み込み中…</div></div>
-    <p class="note">「残り」＝まだ配っていない人（送信済・担当つき・メモや送らない理由あり・配布中・共有顧客リストに載っている人を除く）。配布の仕組みと同じ数え方です。「1日に配る」は直近7日に初めて配った人数の平均、「1日に足す」は直近7日（昨日まで）にリストへ追加された数の平均です。</p>
+    <p class="note">「残り」＝まだ配っていない人（送信済・担当つき・メモや送らない理由あり・配布中・共有顧客リストに載っている人を除く）。配布の仕組みと同じ数え方です。「1日に配る」は配布先の今の設定（毎朝その件数まで配る・20件を超えた分の半分は B・C）、「実績」は直近7日に初めて配った人数の平均、「1日に足す」は直近7日（昨日まで）にリストへ追加された数の平均です。</p>
   </section>
 
   <section class="card s12">
@@ -421,7 +421,8 @@ h2, p { margin:0; }
     return Object.keys(m).sort().map(function (k) { return { k: k, v: m[k] }; });
   }
   var PLAN = { daily: 3, sunday: 32, cap: 250, row: 0.055, a: 0.2, reply: 0.022 };   // これから：毎日23:43 $3・日曜21:13 $32・月$250、1件$0.055・A1件$0.2、返信率（実績が少ないとき）2.2%
-  var PER_PERSON_MAX = 40;                       // 1人1日の上限（2026-11-27〜）
+  var PER_PERSON_MAX = 50;                       // 1人1日の上限（2026-12-06〜。段階 20→30→40→50）
+  var BASE_PER = 20;                             // 段階のいちばん下。これを超えた分の半分を B・C から配る（50件なら15件）
   var PHASES = [
     { k: 'pre', when: '9/1〜10/11', name: 'ハッシュタグ・ブログ村から', how: 'Apify の有料プランを始める前。費用の記録なし', est0: true },
     { k: 'oct', when: '10/12〜10/30', name: 'Apify でまとめて', how: 'ハッシュタグと、海外在住・駐在系アカウントのフォロワー' },
@@ -533,8 +534,13 @@ h2, p { margin:0; }
       if (r.ph === 'apify' && r.add > USE_UNTIL) x.after++;
     });
     // 配る人数（配布先：A 名前, B 配る, C 1日の件数）
-    var people = 0, setNow = 0;
-    dst.slice(1).forEach(function (r) { if (!String(r[0] || '').trim() || !ok(r[1])) return; people++; setNow += Math.min(PER_PERSON_MAX, +r[2] || 20); });
+    // 配布GAS（増量.gs）と同じ：1日の件数 = C列と P列「段階」の大きいほう、20件を超えた分の半分（切り捨て）は B・C から
+    var people = 0, setNow = 0, setBC = 0, tiers = {};
+    dst.slice(1).forEach(function (r) {
+      if (!String(r[0] || '').trim() || !ok(r[1])) return;
+      var base = +r[2] || BASE_PER, per = Math.min(PER_PERSON_MAX, Math.max(base, +r[3] || 0));
+      people++; setNow += per; setBC += Math.floor((per - base) / 2); tiers[per] = (tiers[per] || 0) + 1;
+    });
 
     // 配った日ごと（初めて配った人だけ＝リストが減った数）
     var dist = {};
@@ -552,7 +558,7 @@ h2, p { margin:0; }
     }
     var series = [];
     for (var j = 13; j >= 0; j--) { var ds = shift(today, -j); series.push({ d: ds, add: added[ds] || z(), dist: dist[ds] || z() }); }
-    S = { ph: ph, people: people, setNow: setNow, today: today, left: left, addToday: added[today] || z(), dAvg: dAvg, aAvg: aAvg, series: series, distToday: dist[today] || null };
+    S = { ph: ph, people: people, setNow: setNow, setBC: setBC, tiers: tiers, today: today, left: left, addToday: added[today] || z(), dAvg: dAvg, aAvg: aAvg, series: series, distToday: dist[today] || null };
 
     // 返信まわり
     var rank = {};
@@ -576,6 +582,19 @@ h2, p { margin:0; }
   var SIM = { D: null, add: null, N: 30 };
   try { var sv = JSON.parse(localStorage.getItem('tc-list-sim') || '{}'); if (sv.N) SIM.N = sv.N; } catch (e) {}
   function daysLeft(stock, use, add) { var net = use - add; return net > 0 ? stock / net : Infinity; }
+  // 配るペース：配布先の今の設定（毎朝その件数まで配る）。設定が読めないときは直近7日の実績
+  function pace() {
+    if (!S.people) { var u = S.dAvg; return { A: u.A, B: u.B, C: u.C, BC: u.B + u.C, all: u.A + u.B + u.C, set: false }; }
+    var bc = S.setBC, b = S.left.B > 0 ? bc : 0;   // B を先に、尽きたら C（配布GAS と同じ順）
+    return { A: S.setNow - bc, B: b, C: bc - b, BC: bc, all: S.setNow, set: true };
+  }
+  function maxPace() {   // 全員が上限（50件）になったら：1人 A 35件・B/C 15件
+    var bc = Math.floor((PER_PERSON_MAX - BASE_PER) / 2);
+    return { all: S.people * PER_PERSON_MAX, A: S.people * (PER_PERSON_MAX - bc), BC: S.people * bc };
+  }
+  function tiersTxt() {
+    return Object.keys(S.tiers).map(Number).sort(function (a, b) { return b - a; }).map(function (k) { return k + '件 ' + S.tiers[k] + '人'; }).join('・');
+  }
 
   // これから毎日足される見込み（自動追加の予定から）
   function planMonth() { var u = PLAN.daily * 30.4 + PLAN.sunday * 30.4 / 7; return Math.min(PLAN.cap, u); }
@@ -600,22 +619,24 @@ h2, p { margin:0; }
   }
 
   function drawHero() {
-    var L = S.left, use = S.dAvg, pp = planPerDay();
-    var useAll = use.A + use.B + use.C;
+    var L = S.left, use = pace(), real = S.dAvg, pp = planPerDay(), mx = maxPace();
+    var useAll = use.all, realAll = real.A + real.B + real.C;
     var dA = daysLeft(L.A, use.A, pp.A), d0 = daysLeft(L.A, use.A, 0);
+    $('heroLb').textContent = use.set ? 'いまの配布設定（' + S.people + '人・1日 ' + fmt(useAll) + '件）と毎日の自動追加で、Aリストがなくなるのは' : 'いまの配るペースと毎日の自動追加で、Aリストがなくなるのは';
     $('heroDate').textContent = dA === Infinity ? '減っていません' : untilTxt(dA) + 'ごろ';
     $('heroDays').textContent = dA === Infinity ? '' : 'あと ' + fmt(Math.floor(dA)) + ' 日';
     var total = L.A + L.B + L.C, dAll = daysLeft(total, useAll, pp.all);
-    var cap = S.people * PER_PERSON_MAX, dCap = daysLeft(total, cap, pp.all);
+    var cap = mx.all, dCap = daysLeft(total, cap, pp.all), dCapA = daysLeft(L.A, mx.A, pp.A), dReal = daysLeft(L.A, real.A, pp.A);
     $('heroChips').innerHTML =
       '<span class="chip ' + (d0 < 14 ? 'bad' : '') + '"><i></i>追加しないと A は <span class="n">' + daysTxt(d0) + '</span></span>' +
       '<span class="chip ' + (dAll < 30 ? 'bad' : 'ok') + '"><i></i>B・Cも使うと <span class="n">' + untilTxt(dAll) + '</span>' + (dAll === Infinity ? '' : 'ごろ') + '</span>' +
-      (S.people ? '<span class="chip"><i></i>全員 ' + PER_PERSON_MAX + '件（' + S.people + '人で ' + fmt(cap) + '件/日）なら <span class="n">' + untilTxt(dCap) + '</span>' + (dCap === Infinity ? '' : 'ごろ') + '</span>' : '');
+      (S.people ? '<span class="chip ' + (dCapA < 30 ? 'bad' : '') + '"><i></i>全員 上限' + PER_PERSON_MAX + '件（' + S.people + '人で ' + fmt(cap) + '件/日）なら A は <span class="n">' + untilTxt(dCapA) + '</span>' + (dCapA === Infinity ? '' : 'ごろ') + '・ぜんぶで <span class="n">' + untilTxt(dCap) + '</span>' + (dCap === Infinity ? '' : 'ごろ') + '</span>' : '') +
+      (use.set ? '<span class="chip"><i></i>実際の配布（直近7日 1日 ' + fmt(realAll) + '件）のままなら A は <span class="n">' + untilTxt(dReal) + '</span>' + (dReal === Infinity ? '' : 'ごろ') + '</span>' : '');
     $('kA').textContent = fmt(L.A);
     $('kBC').innerHTML = fmt(L.B + L.C) + '<small>B ' + fmt(L.B) + '・C ' + fmt(L.C) + '</small>';
     var t = S.addToday;
     $('kToday').innerHTML = fmt(t.A + t.B + t.C) + '<small>A ' + fmt(t.A) + (t.B + t.C ? '・B/C ' + fmt(t.B + t.C) : '') + '</small>';
-    var dt = S.distToday; $('kDist').innerHTML = fmt(useAll) + '<small>件 / 日（A ' + fmt(use.A) + '）' + (dt ? '・今日 ' + fmt(dt.A + dt.B + dt.C) : '') + '</small>';
+    var dt = S.distToday; $('kDist').innerHTML = fmt(useAll) + '<small>件 / 日（A ' + fmt(use.A) + '・B/C ' + fmt(use.BC) + '）' + (use.set ? '・直近7日の実績 ' + fmt(realAll) : '') + (dt ? '・今日 ' + fmt(dt.A + dt.B + dt.C) : '') + '</small>';
     var pn = paidNow();
     $('kCost').innerHTML = yen(pn.paid + pn.est) + '<small>' + usd(pn.paid + pn.est) + (pn.est ? '（請求書＋推定）' : '（請求書の合計）') + '</small>';
     var m = planMonth();
@@ -666,7 +687,7 @@ h2, p { margin:0; }
   }
 
   function drawAhead() {
-    var m = planMonth(), pp = planPerDay(), L = S.left, use = S.dAvg;
+    var m = planMonth(), pp = planPerDay(), L = S.left, use = pace(), mx = maxPace();
     var ap = S.ph.apify, fr = S.ph.free, c = costOf('apify').all;
     var rr = (ap.sent >= 200 ? ap.rep / ap.sent : 0) || ((ap.sent + fr.sent) >= 200 ? (ap.rep + fr.rep) / (ap.sent + fr.sent) : 0) || PLAN.reply;
     var rrSrc = ap.sent >= 200 ? 'Apifyで足したリストの実績' : (ap.sent + fr.sent) >= 200 ? '面談者・返信者の近くから足したリストの実績' : '返信者のフォロー一覧の実績';
@@ -681,15 +702,18 @@ h2, p { margin:0; }
         '<p class="s">取ったうち A になるのは約 ' + Math.round(PLAN.row / PLAN.a * 100) + '%' + (realA ? '。実績 <b>' + yen(realA) + '</b>' : '') + '</p></div>' +
       '<div class="ah gold" data-k="✉"><span class="e">Per reply</span><h3>返信 1件あたり（見込み）</h3><div class="v"><b>' + yen(PLAN.row / rr) + '</b><span>返信率 ' + pct(rr, 1) + '</span></div>' +
         '<p class="s">1件 $' + PLAN.row + ' ÷ 返信率（' + rrSrc + '）</p></div>';
-    var dA = daysLeft(L.A, use.A, pp.A), all = L.A + L.B + L.C, uAll = use.A + use.B + use.C, dAll = daysLeft(all, uAll, pp.all);
+    var dA = daysLeft(L.A, use.A, pp.A), all = L.A + L.B + L.C, uAll = use.all, dAll = daysLeft(all, uAll, pp.all);
+    var dMA = daysLeft(L.A, mx.A, pp.A), dMAll = daysLeft(all, mx.all, pp.all);
     var IC = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
     function ro(label, d, sub) { return '<div class="ro' + (d === Infinity || d >= 60 ? ' good' : '') + '"><span class="ic">' + IC + '</span><div><span>' + label + '</span><b>' + untilTxt(d) + (d === Infinity ? '' : 'ごろ') + '<small>' + sub + '</small></b></div></div>'; }
     $('runout').innerHTML =
       ro('この追加が続くと、A がなくなるのは', dA, 'A を1日 ' + fmt(use.A) + '件配って ' + fmt(pp.A) + '件足す') +
-      ro('A・B・C ぜんぶがなくなるのは', dAll, '1日 ' + fmt(uAll) + '件配って ' + fmt(pp.all) + '件足す');
+      ro('A・B・C ぜんぶがなくなるのは', dAll, '1日 ' + fmt(uAll) + '件配って ' + fmt(pp.all) + '件足す') +
+      (S.people ? ro('全員が上限 ' + PER_PERSON_MAX + '件になったら、A がなくなるのは', dMA, 'A を1日 ' + fmt(mx.A) + '件（' + S.people + '人×' + (PER_PERSON_MAX - Math.floor((PER_PERSON_MAX - BASE_PER) / 2)) + '件）配って ' + fmt(pp.A) + '件足す') +
+        ro('全員が上限 ' + PER_PERSON_MAX + '件で、ぜんぶがなくなるのは', dMAll, '1日 ' + fmt(mx.all) + '件配って ' + fmt(pp.all) + '件足す') : '');
     $('aheadNote').innerHTML = 'Apify は Scale プラン（月 $' + PREPAID.plan + '、同じ額の使用枠つき）。使用枠を超えた分だけ追加で払うので、月の支払いは $' + PREPAID.plan + '〜$' + PLAN.cap + '。' +
       '毎回 Apify の請求期間（12日〜翌11日）の使用額を見て、$' + PLAN.cap + ' を超えそうなら止めます。' + (PREPAID.used ? 'いまの請求期間（' + md(PREPAID.from) + '〜' + md(PREPAID.until) + '）の使用額は ' + usd(PREPAID.used) + ' / 上限 $' + PLAN.cap + '、前払いの残り ' + usd(PREPAID.left) + '。' : PREPAID.until.slice(5).replace('-', '/') + 'までは前払いの残り（' + usd(PREPAID.left) + '）の中に収まる見込みです。') +
-      '1日の配布は 1人 ' + PER_PERSON_MAX + '件が上限（11/27〜）' + (S.people ? '、いま配っている ' + S.people + '人の設定の合計は 1日 ' + fmt(S.setNow) + '件' : '') + '。';
+      '1日の配布は 20→30→40→50件の段階で、1人 ' + PER_PERSON_MAX + '件が上限（12/6〜）。20件を超えた分の半分は B・C から（50件なら15件）' + (S.people ? '。いま配っている ' + S.people + '人（' + tiersTxt() + '）の設定の合計は 1日 ' + fmt(S.setNow) + '件、うち B・C ' + fmt(S.setBC) + '件' : '') + '。';
   }
 
   function spark(series, g) {
@@ -705,21 +729,23 @@ h2, p { margin:0; }
   }
 
   function drawStock() {
-    var names = { A: ['Aリスト', 'メインで配っているリスト'], B: ['Bリスト', 'B・Cモードの人と30件の上乗せ分'], C: ['Cリスト', 'B・Cモードの人と30件の上乗せ分'] };
+    var names = { A: ['Aリスト', 'メインで配っているリスト'], B: ['Bリスト', '20件を超えた分の半分（Bから先に）'], C: ['Cリスト', 'Bがなくなってから使う'] };
+    var P = pace();
     $('stk').innerHTML = ['A', 'B', 'C'].map(function (g, gi) {
-      var L = S.left[g], use = S.dAvg[g], add = S.aAvg[g], d = daysLeft(L, use, add), warn = d < 14;
+      var L = S.left[g], use = P[g], add = S.aAvg[g], d = daysLeft(L, use, add), warn = d < 14;
+      if (g === 'C' && P.set && !P.C && P.BC) { d = daysLeft(S.left.B + L, P.BC, S.aAvg.B + add); warn = d < 14; }   // B のあとに使う
       var need = Math.max(0, use - L / SIM.N);
       return '<div class="sc' + (warn ? ' warn' : '') + '" style="animation-delay:' + gi * .06 + 's">' +
         '<div class="t"><div class="bdg">' + g + '</div><div class="nm">' + names[g][0] + '<small>' + names[g][1] + '</small></div>' +
         '<span class="days">あと<b>' + (d === Infinity ? '∞' : fmt(Math.floor(d))) + '</b>' + (d === Infinity ? '' : '日') + '</span></div>' +
         '<div class="hero"><b>' + fmt(L) + '</b><span>件 残り</span></div>' +
         '<div class="kvs">' +
-          '<div><span>1日に配る</span><b>' + fmt(use) + '<small>件</small></b></div>' +
+          '<div><span>1日に配る' + (P.set ? '（設定）' : '') + '</span><b>' + fmt(use) + '<small>件' + (P.set ? '・実績 ' + fmt(S.dAvg[g]) : '') + '</small></b></div>' +
           '<div><span>1日に足す</span><b>' + fmt(add) + '<small>件</small></b></div>' +
           '<div class="up"><span>今日足した</span><b>' + fmt(S.addToday[g]) + '<small>件</small></b></div>' +
         '</div>' +
         '<div class="spark">' + spark(S.series, g) + '</div>' +
-        '<p class="note">' + (d === Infinity ? '足す数が配る数以上なので減っていません。' : SIM.N + '日もたせるには 1日 <b>' + fmt(Math.ceil(need)) + '</b> 件足す（減らさないなら ' + fmt(use) + ' 件）') + '</p>' +
+        '<p class="note">' + (g === 'C' && P.set && !P.C && P.BC ? 'B がなくなったら 1日 ' + fmt(P.BC) + ' 件ずつ使い始めます。' : d === Infinity ? '足す数が配る数以上なので減っていません。' : SIM.N + '日もたせるには 1日 <b>' + fmt(Math.ceil(need)) + '</b> 件足す（減らさないなら ' + fmt(use) + ' 件）') + '</p>' +
       '</div>';
     }).join('');
   }
@@ -729,10 +755,11 @@ h2, p { margin:0; }
   }
   function drawSim() {
     var use = S.dAvg, useAll = Math.round(use.A + use.B + use.C);
-    if (SIM.D == null) SIM.D = useAll;
+    if (SIM.D == null) SIM.D = S.setNow || useAll;
     if (SIM.add == null) SIM.add = Math.round(S.aAvg.A);
-    var pd = [{ v: useAll, l: 'いま ' + fmt(useAll) }];
-    if (S.setNow && S.setNow !== useAll) pd.push({ v: S.setNow, l: '今の設定 ' + fmt(S.setNow) });
+    var pd = [];
+    if (S.setNow) pd.push({ v: S.setNow, l: '今の設定 ' + fmt(S.setNow) });
+    if (useAll !== S.setNow) pd.push({ v: useAll, l: '直近7日の実績 ' + fmt(useAll) });
     if (S.people) pd.push({ v: S.people * PER_PERSON_MAX, l: '全員' + PER_PERSON_MAX + '件 ' + fmt(S.people * PER_PERSON_MAX) });
     presetRow('presetD', pd, SIM.D);
     presetRow('presetN', [{ v: 14, l: '2週間' }, { v: 30, l: '30日' }, { v: 60, l: '60日' }, { v: 90, l: '90日' }], SIM.N);
@@ -749,7 +776,7 @@ h2, p { margin:0; }
     }
     $('simOut').innerHTML = card('A だけで配る', dA, needA, '') + card('B・C も使い切る', dAll, needAll, 'B・C は ' + fmt(bc) + ' 件（いまは足していない）');
     $('simNote').innerHTML = 'ずっと減らさずに続けるには、<b>配る数と同じだけ（1日 ' + fmt(D) + ' 件）</b>足す必要があります。いまの A の追加は 1日 約' + fmt(S.aAvg.A) + ' 件です。' +
-      '1人の上限は ' + PER_PERSON_MAX + '件で、上がるには3日ずつクリアが要るので、実際の減り方は少しゆるやかになります。';
+      '1人の上限は ' + PER_PERSON_MAX + '件（20→30→40は9割以上を3日続けて、40→50は全部やりきるのを3日続けて1段ずつ）。毎朝「未送信がその件数になるまで」配るので、送り切れない日があると実際の減り方は設定よりゆるやかになります。';
     try { localStorage.setItem('tc-list-sim', JSON.stringify({ N: SIM.N })); } catch (e) {}
   }
   function bindSim() {
@@ -875,7 +902,7 @@ h2, p { margin:0; }
       txt(url(SRC, '配布台帳', 'select B,D,F,G')),
       srcTab('リスト'),
       srcTab('リスト（B・C）'),
-      txt(url(SRC, '配布先', 'select A,B,C')).catch(function () { return ''; }),
+      txt(url(SRC, '配布先', 'select A,B,C,P')).catch(function () { return txt(url(SRC, '配布先', 'select A,B,C')); }).catch(function () { return ''; }),
       fetch('apify.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return null; })
     ]).then(function (a) {
       applyApify(a[5]);
