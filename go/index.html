@@ -159,7 +159,7 @@ main { padding: 14px 16px calc(96px + env(safe-area-inset-bottom)); max-width: 1
 .cpick button span { font-size: 10px; line-height: 1.25; color: var(--muted); text-align: center; }
 .cpick button[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); border-color: transparent; }
 .cpick button[aria-pressed="true"] span { color: inherit; opacity: .85; }
-/* 2026-12-06 菊地さん：いま一番返信率が高い文章に色をつける */
+/* 2026-12-06 菊地さん：いま一番面談獲得率が高い文章に色をつける */
 .cpick button { position: relative; }
 .cpick button i, .seg-pick button i { font-style: normal; font: 700 10px/1.2 var(--num); color: var(--muted); }
 .cpick button.best, .seg-pick button.best { background: var(--yellow-soft); border-color: var(--yellow); }
@@ -454,7 +454,7 @@ function cardHtml(c) {
     acts = '<div class="row2"><button class="btn yes" data-act="sent">✓ 送信済み</button><button class="btn no" data-act="skip">あえて送らない</button></div>';
   } else {
     // 2026-12-06 菊地さん：送る文章を A〜D からカードの上で選べるように（選んだ文章は端末に覚える・「文章を見る」で本文を表示）
-    acts = '<div class="cpick" role="group" aria-label="送る文章">' + ['A', 'B', 'C', 'D'].map(k => '<button type="button" data-act="pick" data-l="' + k + '" aria-pressed="' + (k === L) + '"' + bestCls(k) + '>' + (isBest(k) ? '<span class="crown">返信率No.1</span>' : '') + '<b>' + k + '</b><span>' + esc(D.tplName[k]) + '</span>' + rateTag(k) + '</button>').join('') + '</div>' +
+    acts = '<div class="cpick" role="group" aria-label="送る文章">' + ['A', 'B', 'C', 'D'].map(k => '<button type="button" data-act="pick" data-l="' + k + '" aria-pressed="' + (k === L) + '"' + bestCls(k) + '>' + (isBest(k) ? '<span class="crown">面談獲得No.1</span>' : '') + '<b>' + k + '</b><span>' + esc(D.tplName[k]) + '</span>' + rateTag(k) + '</button>').join('') + '</div>' +
       '<div class="msgline"><span>文章 <b>' + L + '</b>・宛名 <b>' + esc(name) + '様</b></span><button data-act="tpl">文章を見る・宛名を直す</button></div>' +
       '<a class="btn go' + (full ? ' off' : '') + '" data-act="go" href="' + dmUrl(c.user) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>文章' + L + 'をコピーしてInstagramを開く</a>' +
       '<div class="note y" data-after hidden>コピーしました。Instagramで<b>長押し→ペースト</b>して送信 → 続けて<b>紹介動画（2通目）</b>も送ったら、ここに戻って「送信済み」を押してね。<a href="' + esc(D.video) + '" target="_blank" rel="noopener">紹介動画</a></div>' +
@@ -485,7 +485,7 @@ function renderCards() {
   if (!list.length) {
     box.innerHTML = '<div class="empty"><b>' + (D.cards.length ? '今日の分はぜんぶ終わり！' : 'いま送る人はいません') + '</b>' +
       (D.stats.today ? '今日は ' + D.stats.today + '通 送りました。' : '') + '明日の朝7時台に、次の送り先が届きます。自分で見つけた人は「さがす」から。</div>';
-  } else box.innerHTML = rateNote().replace('class="ratenote"', 'class="ratenote" style="margin:0 2px 10px"') + list.map(cardHtml).join('');   // 返信率の説明はカードの上に1回だけ
+  } else box.innerHTML = rateNote().replace('class="ratenote"', 'class="ratenote" style="margin:0 2px 10px"') + list.map(cardHtml).join('');   // 面談獲得率の説明はカードの上に1回だけ
 }
 
 function bindCards() {
@@ -566,18 +566,18 @@ function closeSheet() { $('#scrim').classList.remove('on'); $('#sheet').classLis
 
 function tplPicker(L) { return '<div class="seg-pick">' + ['A', 'B', 'C', 'D'].map(k => '<button type="button" data-l="' + k + '" aria-pressed="' + (k === L) + '"' + bestCls(k) + '><b>' + k + '</b>' + (isBest(k) ? '👑' : '') + esc(D.tplName[k]) + rateTag(k) + '</button>').join('') + '</div>' + rateNote(); }
 
-// ---- 文章ごとの返信率（2026-12-06 菊地さん「いま一番返信率が高いものがわかるように色をつけて」）----
+// ---- 文章ごとの面談獲得率（2026-12-06 菊地さん「一番いいものに色をつけて」→「面談獲得率がいいかな」。日程確定◯の割合）----
 // 共有顧客リストの 日付・メッセージ・返信 を直接読む（運営ハブ「リスト」と同じ読み方）。直近30日・チーム全員の分。6時間は端末に置く
 const RATE_DAYS = 30, RATE_MIN = 100, RATE_TTL = 6 * 3600 * 1000;
-const SHARED_CSV = 'https://docs.google.com/spreadsheets/d/1UeSu6tEnX1OwPfV_G6rxD4dIX42_jW8EEXveBNb7kH4/gviz/tq?tqx=out:csv&headers=1&sheet=' + encodeURIComponent('顧客リスト') + '&tq=' + encodeURIComponent('select A,E,F');
+const SHARED_CSV = 'https://docs.google.com/spreadsheets/d/1UeSu6tEnX1OwPfV_G6rxD4dIX42_jW8EEXveBNb7kH4/gviz/tq?tqx=out:csv&headers=1&sheet=' + encodeURIComponent('顧客リスト') + '&tq=' + encodeURIComponent('select A,E,H');
 let RATE = null;   // { t, from, by: {A:{n,r}…}, best }
 function isBest(k) { return !!(RATE && RATE.best === k); }
 function bestCls(k) { return isBest(k) ? ' class="best"' : ''; }
-function rateTag(k) { const x = RATE && RATE.by[k]; return x && x.n ? '<i>返信' + (x.r / x.n * 100).toFixed(1) + '%</i>' : ''; }
-function rateNote() { return RATE && RATE.best ? '<div class="ratenote">返信率は直近' + RATE_DAYS + '日・チーム全員の送信から（' + esc(RATE.from.slice(5)) + '〜）。<b>文章' + RATE.best + '</b>がいま一番返信が来ています</div>' : ''; }
+function rateTag(k) { const x = RATE && RATE.by[k]; return x && x.n ? '<i>面談' + (x.r / x.n * 100).toFixed(2) + '%</i>' : ''; }
+function rateNote() { return RATE && RATE.best ? '<div class="ratenote">面談獲得率＝送ったうち面談の日程確定まで行った割合（直近' + RATE_DAYS + '日・チーム全員、' + esc(RATE.from.slice(5)) + '〜）。<b>文章' + RATE.best + '</b>がいま一番面談につながっています</div>' : ''; }
 async function loadRates() {
-  try { const c = JSON.parse(ls.get('tg_rate', '') || 'null'); if (c && Date.now() - c.t < RATE_TTL) { RATE = c; return; } } catch (e) {}
-  if (DEMO) { RATE = { t: Date.now(), from: '2026/11/07', by: { A: { n: 830, r: 12 }, B: { n: 783, r: 6 }, C: { n: 6262, r: 82 }, D: { n: 215, r: 1 } } }; RATE.best = 'A'; }
+  try { const c = JSON.parse(ls.get('tg_rate2', '') || 'null'); if (c && Date.now() - c.t < RATE_TTL) { RATE = c; return; } } catch (e) {}
+  if (DEMO) { RATE = { t: Date.now(), from: '2026/11/07', by: { A: { n: 783, r: 2 }, B: { n: 665, r: 0 }, C: { n: 6066, r: 19 }, D: { n: 201, r: 0 } } }; RATE.best = 'C'; }
   else {
     try {
       const r = await fetch(SHARED_CSV + '&_=' + Date.now(), { credentials: 'omit', cache: 'no-store' }); if (!r.ok) return;
@@ -588,11 +588,11 @@ async function loadRates() {
         const m = line.match(/^"([^"]*)","([^"]*)","([^"]*)"/); if (!m) return;
         const d = m[1].replace(/-/g, '/').replace(/\/(\d)(?=\/|$)/g, '/0$1'), k = m[2].trim().toUpperCase();
         if (!by[k] || d < from) return;
-        by[k].n++; if (/[◯○〇✓✔☑]/.test(m[3]) && !/[×✕✖]/.test(m[3])) by[k].r++;
+        by[k].n++; if (/[◯○〇]$/.test(m[3].trim())) by[k].r++;   // H列「日程確定」が ◯ ＝ 面談を獲得
       });
       let best = '', bv = -1;
       Object.keys(by).forEach(k => { const x = by[k]; if (x.n >= RATE_MIN && x.r / x.n > bv) { bv = x.r / x.n; best = k; } });
-      RATE = { t: Date.now(), from, by, best }; ls.set('tg_rate', JSON.stringify(RATE));
+      RATE = { t: Date.now(), from, by, best }; ls.set('tg_rate2', JSON.stringify(RATE));
     } catch (e) { return; }
   }
   if (D) renderCards();
