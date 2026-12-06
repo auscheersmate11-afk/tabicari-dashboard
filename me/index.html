@@ -244,6 +244,40 @@ h1 span { display: inline-block; }
 .goal-sub i { display: inline-block; width: 3px; height: 12px; border-radius: 2px; background: var(--navy); vertical-align: -1px; margin-right: 5px; }
 .goal-note { font-size: 11px; color: var(--muted); line-height: 1.5; word-break: auto-phrase; }
 .goal-warn { font-size: 12.5px; font-weight: 700; color: var(--warn); }
+/* 目標を自分で決める */
+.goal-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 12px; background: var(--yellow-soft); }
+.goal-edit .lbl { font-size: 13px; font-weight: 900; color: var(--head); }
+.goal-edit input { width: 96px; font: 700 18px var(--font-num); padding: 5px 8px; border: 1px solid var(--line); border-radius: 9px; text-align: right; color: var(--head); background: var(--surface); }
+.goal-edit .u { font-size: 13px; font-weight: 700; color: var(--muted); }
+.goal-edit .quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.goal-edit .quick button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 3px 10px; font: 700 13px var(--font-num); color: var(--head); cursor: pointer; }
+.goal-edit .msg { flex-basis: 100%; font-size: 12px; font-weight: 700; color: var(--muted); }
+.goal-edit .msg.ok { color: var(--ok); } .goal-edit .msg.err { color: var(--warn); }
+.goal-proj { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 600px) { .goal-proj { grid-template-columns: 1fr; } }
+.goal-proj > div { padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+.goal-proj .k { font-size: 12px; font-weight: 900; color: var(--muted); }
+.goal-proj .v { font: 700 26px/1.1 var(--font-num); color: var(--head); font-variant-numeric: tabular-nums; }
+.goal-proj .v span { font: 700 13px var(--font-jp); color: var(--muted); margin-left: 3px; }
+.goal-proj .d { font-size: 12px; font-weight: 700; color: var(--muted); }
+.goal-proj .d b { font-family: var(--font-num); color: var(--ink); }
+.goal-proj .behind .v { color: var(--warn); } .goal-proj .ahead .v { color: var(--ok); }
+/* 月ごとの送信 */
+#monTbl td.mon { text-align: left; font-weight: 900; color: var(--head); }
+#monTbl td.mon small { display: block; font-size: 11px; color: var(--muted); font-weight: 700; }
+#monTbl .ach { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+#monTbl .ach .bar { position: relative; width: 90px; height: 9px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+#monTbl .ach .bar i { position: absolute; inset: 0 auto 0 0; background: var(--sky); border-radius: 999px; }
+#monTbl .ach .bar i.full { background: var(--ok); }
+#monTbl tr.cur td { background: var(--yellow-soft); }
+#monTbl b.ok { color: var(--ok); } #monTbl b.ng { color: var(--warn); }
+@media (max-width: 600px) {
+  #monTbl th:nth-child(n+5), #monTbl td:nth-child(n+5) { display: none; }
+  #monTbl th, #monTbl td { padding: 8px 6px; }
+  #monTbl .ach .bar { width: 44px; } #monTbl .ach .lbl-today { display: none; }
+  #monTbl td.mon small { white-space: normal; max-width: 130px; }
+}
+.mon-note { font-size: 11.5px; color: var(--muted); margin-top: 8px; word-break: auto-phrase; }
 .chart .goal-line { stroke: var(--gold-ink); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .chart .goal-lbl { font-weight: 700; fill: var(--gold-ink); }
 
@@ -361,6 +395,19 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
     <div class="card goal" id="goal"></div>
   </section>
 
+  <section class="sec" aria-labelledby="monH">
+    <div class="sec-h">
+      <span class="ic"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+      <h2 id="monH">月ごとの送信</h2>
+      <span class="scope">これまでの全部の月</span>
+    </div>
+    <div class="card">
+      <div class="sub">1か月ごとに、送った数と目標に対してどこまで来たか。今月は「このペースで月末まで送ると何通になるか」も出します。</div>
+      <div class="tbl-wrap"><table id="monTbl"></table></div>
+      <div class="mon-note" id="monNote"></div>
+    </div>
+  </section>
+
   <section class="sec" aria-labelledby="ctbH">
     <div class="sec-h">
       <span class="ic"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></span>
@@ -420,10 +467,11 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
   var LIST_GID = '1868373526';   // 顧客リスト
   var LINE_GID = '310129667';    // LINE案内（まだ送信が無い人の名前もここから拾う）
   var SALT = 'tabicari-me:';     // make_links.py と同じ
-  var GOAL = 500;                // 1か月の送信目標
+  var GOAL_DEFAULT = 500;        // 1か月の送信目標（本人が決めていないとき）
   var COMM_URL = 'community.json';   // Discordでの貢献（~/cm-discord-archive/tabi_community.py が毎朝作る）
   // 報酬：通知ログスプシの Apps Script（報酬API.gs）のウェブアプリURL（…/exec）。空のあいだは送信の報酬だけをこのページで計算する
   var PAY_API = 'https://script.google.com/macros/s/AKfycbzZ5_zC7A8p43NG5unSaeKAP3OzpvHF6Lz_dLY-ZNETLdPOS1ZJjqhAeIc_oQ5KkWZL/exec';
+  var GOAL_API = PAY_API;        // 目標の保存先：同じウェブアプリの ?goal=<トークン>（報酬API.gs）。届かないときはこの端末にだけ保存
   var SHEET_URL = 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/edit#gid=' + LIST_GID;
   function csvUrl(gid) { return 'https://docs.google.com/spreadsheets/d/' + SHEET_ID + '/gviz/tq?tqx=out:csv&headers=1&gid=' + gid; }
 
@@ -561,7 +609,7 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
   }
 
   // ===== 状態 =====
-  var S = { rows: [], me: '', meKey: '', tok: '', comm: null, pay: null, period: 'all', demo: false };
+  var S = { rows: [], me: '', meKey: '', tok: '', comm: null, pay: null, period: 'all', demo: false, goals: {}, goalMsg: null, goalOpen: false };
   try { var sp = localStorage.getItem('tc-me-period'); if (sp) S.period = sp; } catch (e) {}
 
   function $(id) { return document.getElementById(id); }
@@ -668,8 +716,53 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
   function paceDays(gp) { return dayDiff(gp.pace, gp.end) + 1; }
   function md(d) { return (d.getMonth() + 1) + '/' + d.getDate(); }
   function signed(v) { return (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1); }
+  // ===== 自分で決める月の目標 =====
+  // 目標は月ごと（{'2026-12': 600, ...}）。決めていない月は、それより前で最後に決めた数（なければ500）。
+  // 保存：この端末（localStorage）＋サーバー（報酬API.gs の ?goal=トークン&ym=YYYY-MM&set=数。スクリプトのプロパティに本人のトークンで保存）
+  function ymOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1); }
+  function goalFor(ym) {
+    var g = S.goals || {}, best = '', v = GOAL_DEFAULT;
+    Object.keys(g).forEach(function (k) { if (k <= ym && k > best && +g[k] > 0) { best = k; v = +g[k]; } });
+    return v;
+  }
+  function goalSetMonth(ym) { return !!(S.goals && +S.goals[ym] > 0); }
+  function goalLocalKey() { return 'tc-me-goal:' + (S.tok || ''); }
+  function goalLoadLocal() { try { return JSON.parse(localStorage.getItem(goalLocalKey()) || '{}') || {}; } catch (e) { return {}; } }
+  function goalSaveLocal() { try { localStorage.setItem(goalLocalKey(), JSON.stringify(S.goals)); } catch (e) {} }
+  function apiGet(qs) {
+    if (!GOAL_API || S.demo) return Promise.resolve(null);
+    var ctl = window.AbortController ? new AbortController() : null, tm = ctl && setTimeout(function () { ctl.abort(); }, 20000);
+    return fetch(GOAL_API + '?' + qs + '&_=' + Date.now(), { cache: 'no-store', redirect: 'follow', signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (t) { try { return JSON.parse(t); } catch (e) { return null; } })
+      .catch(function () { return null; })
+      .then(function (j) { clearTimeout(tm); return j; });
+  }
+  function loadGoals(tok) {
+    S.goals = goalLoadLocal();
+    return apiGet('goal=' + encodeURIComponent(tok)).then(function (j) {
+      if (j && j.ok && j.goals) {   // サーバーにあるものを正とする（ほかの端末で変えた分も出る）
+        Object.keys(j.goals).forEach(function (k) { S.goals[k] = +j.goals[k]; });
+        goalSaveLocal();
+      }
+    });
+  }
+  function saveGoal(n) {
+    var ym = ymOf(goalPeriod().today);
+    S.goals[ym] = n; goalSaveLocal();
+    S.goalMsg = ['', '保存しています…']; S.goalOpen = false; renderGoalParts();
+    apiGet('goal=' + encodeURIComponent(S.tok) + '&ym=' + ym + '&set=' + n).then(function (j) {
+      S.goalMsg = j && j.ok ? ['ok', '保存しました。ほかのスマホ・パソコンで開いても、この目標になります。']
+        : S.demo ? ['ok', 'サンプルなので、この端末にだけ保存しました。']
+        : ['err', 'この端末には保存しました。サーバーには届かなかったので、ほかの端末では前の目標のままです。'];
+      renderGoalParts();
+    });
+  }
+  function renderGoalParts() { var my = S.rows.filter(mine); renderNow(my); renderMonths(my); renderChart(my); }
+
   function renderNow(my) {
     var gp = goalPeriod(), fromS = ymd(gp.from), endS = ymd(gp.end), todayS = ymd(gp.today);
+    var GOAL = goalFor(ymOf(gp.today)), mineGoal = goalSetMonth(ymOf(gp.today)) || Object.keys(S.goals || {}).some(function (k) { return k <= ymOf(gp.today); });
     var sent = my.filter(function (r) { return r.sent && r.date && r.date >= fromS && r.date <= endS; }).length;
     var toDay = my.filter(function (r) { return r.sent && r.date === todayS; }).length;
     var noDate = my.filter(function (r) { return r.sent && !r.date; }).length;
@@ -694,15 +787,76 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
         : cell(gapDay < 0 ? 'behind' : gapDay > 0 ? 'ahead' : '', '1日のペース', signed(gapDay), '通',
           '送るべき数 <b>' + perDay.toFixed(1) + '</b>通<br>いまの平均 <b>' + avg.toFixed(1) + '</b>通<br>今日 <b>' + fmt(toDay) + '</b>通'));
 
+    // 1か月あたりで見た現在地：このペースで月末まで送ると何通か
+    var totalDays = dayDiff(gp.pace, gp.end) + 1;
+    var proj = before ? 0 : Math.round(avg * totalDays);
+    var projPct = GOAL ? Math.round(proj / GOAL * 100) : 0;
+    var needDay = remDays > 0 ? remain / remDays : 0;
+    function pcell(cls, k, v, u, d) { return '<div class="' + cls + '"><div class="k">' + k + '</div><div class="v">' + v + '<span>' + u + '</span></div><div class="d">' + d + '</div></div>'; }
+    var projHtml = before ? '' : '<div class="goal-proj">' +
+      pcell(proj >= GOAL ? 'ahead' : 'behind', 'このペースだと月末に', '約' + fmt(proj), '通', '目標の <b>' + projPct + '%</b>（1日平均 <b>' + avg.toFixed(1) + '</b>通 × ' + totalDays + '日）') +
+      pcell('', '月の目標まで', sent >= GOAL ? '達成' : fmt(remain), sent >= GOAL ? '' : '通', '今月 <b>' + fmt(sent) + '</b>通 ／ 目標 <b>' + fmt(GOAL) + '</b>通') +
+      pcell(needDay > perDay ? 'behind' : 'ahead', '残りの日に1日', sent >= GOAL ? '0' : needDay.toFixed(1), '通', '残り <b>' + remDays + '</b>日で目標に届く数') +
+      '</div>';
+
+    var gm = S.goalMsg;
+    var edit = '<div class="goal-edit" id="goalEdit">' + (S.goalOpen
+      ? '<span class="lbl">' + (gp.today.getMonth() + 1) + '月の目標</span><input id="goalIn" type="number" inputmode="numeric" min="10" max="5000" step="10" value="' + GOAL + '" aria-label="1か月の送信目標（通）"><span class="u">通</span>' +
+        '<span class="quick">' + [300, 500, 700, 1000].map(function (n) { return '<button type="button" data-n="' + n + '">' + n + '</button>'; }).join('') + '</span>' +
+        '<button type="button" class="btn primary" id="goalSave">保存</button><button type="button" class="btn" id="goalCancel">閉じる</button>'
+      : '<span class="lbl">目標は自分で決められます</span><span class="u">いま ' + (gp.today.getMonth() + 1) + '月は <b>' + fmt(GOAL) + '</b>通' + (mineGoal ? '（自分で設定）' : '（はじめの目安）') + '</span>' +
+        '<button type="button" class="btn" id="goalOpen">目標を変える</button>') +
+      (gm ? '<span class="msg ' + gm[0] + '">' + esc(gm[1]) + '</span>' : '') + '</div>';
+
     $('goal').innerHTML =
-      '<div class="goal-top"><span class="k">' + gp.label + ' ' + GOAL + '通</span>' +
-      '<span class="n">' + fmt(sent) + '<small> / ' + GOAL + '通</small><span class="pc">' + Math.floor(sent / GOAL * 100) + '%</span></span></div>' +
+      '<div class="goal-top"><span class="k">' + gp.label + ' ' + fmt(GOAL) + '通</span>' +
+      '<span class="n">' + fmt(sent) + '<small> / ' + fmt(GOAL) + '通</small><span class="pc">' + Math.floor(sent / GOAL * 100) + '%</span></span></div>' +
       '<div class="goal-bar" role="img" aria-label="' + gp.label + GOAL + '通のうち' + sent + '通"><span class="fill" style="width:' + Math.min(100, sent / GOAL * 100).toFixed(1) + '%"></span>' +
       (before ? '' : '<span class="mark" style="left:' + Math.min(100, expect / GOAL * 100).toFixed(1) + '%"></span>') + '</div>' +
       '<div class="goal-sub"><i></i>' + (before ? '今日までの目標は <b>' + md(gp.pace) + '</b> から' : '今日までの目標 <b>' + fmt(expect) + '</b>通') + '</div>' +
+      projHtml + edit +
       (noDate ? '<div class="goal-warn">⚠ 日付が空の行が' + fmt(noDate) + '件あります。日付を入れると数に入ります。</div>' : '') +
-      '<div class="goal-note">※今日までの目標は、' + (gp.special ? md(gp.pace) + 'から毎日同じ数ずつ送って' + md(gp.end) : '毎日同じ数ずつ送って月末') + 'に' + GOAL + '通届く数です。' +
-      (gp.special ? '10月だけ特別に、10月に送った分も11月の数に入れています。12月からは毎月' + GOAL + '通です（前の月の分は足しません）。' : '') + '</div>';
+      '<div class="goal-note">※今日までの目標は、' + (gp.special ? md(gp.pace) + 'から毎日同じ数ずつ送って' + md(gp.end) : '毎日同じ数ずつ送って月末') + 'に' + fmt(GOAL) + '通届く数です。目標を変えると、今月から先の月の目標になります（前の月の目標はそのまま）。' +
+      (gp.special ? '10月だけ特別に、10月に送った分も11月の数に入れています。' : '') + '</div>';
+  }
+
+  // ===== 月ごとの送信（これまでの全部の月） =====
+  function renderMonths(my) {
+    var by = {}, cur = ymOf(goalPeriod().today), today = goalPeriod().today;
+    my.forEach(function (r) {
+      if (!r.sent || !r.date) return;
+      var k = r.date.slice(0, 7), o = by[k] || (by[k] = { s: 0, r: 0, cl: 0, days: {} });
+      o.s++; if (r.st.reply) o.r++; if (r.st.cl) o.cl++; o.days[r.date] = 1;
+    });
+    var keys = Object.keys(by).sort();
+    if (keys.indexOf(cur) < 0) keys.push(cur);
+    // 抜けている月も0通で出す
+    var all = [], y = +keys[0].slice(0, 4), m = +keys[0].slice(5) - 1;
+    while (true) { var k = y + '-' + pad(m + 1); all.push(k); if (k >= cur) break; m++; if (m > 11) { m = 0; y++; } }
+    all.reverse();
+    var html = '<thead><tr><th style="text-align:left">月</th><th>送信</th><th>目標</th><th>目標に対して</th><th>1日平均</th><th>送った日</th><th>返信</th><th>返信率</th></tr></thead><tbody>';
+    all.forEach(function (k) {
+      var o = by[k] || { s: 0, r: 0, cl: 0, days: {} }, yy = +k.slice(0, 4), mm = +k.slice(5);
+      var dim = new Date(yy, mm, 0).getDate(), isCur = k === cur;
+      var days = isCur ? today.getDate() : dim;
+      var g = goalFor(k), oct = k === '2026-10';
+      var nDays = Object.keys(o.days).length;
+      var ach, rate = g ? o.s / g : 0;
+      if (oct) ach = '<span style="color:var(--muted);font-size:12px">11月の目標に入れて数えた月</span>';
+      else {
+        var base = isCur ? Math.round(g * days / dim) : g;   // 今月は「今日までの目標」と比べる
+        var diff = o.s - base;
+        ach = '<span class="ach">' + (isCur ? '<span class="lbl-today" style="font-size:12px;color:var(--muted)">今日まで</span>' : '') +
+          '<b class="' + (diff >= 0 ? 'ok' : 'ng') + '">' + (diff >= 0 ? '+' : '−') + fmt(Math.abs(diff)) + '通</b>' +
+          '<span class="bar"><i class="' + (rate >= 1 ? 'full' : '') + '" style="width:' + Math.min(100, rate * 100).toFixed(1) + '%"></i></span>' +
+          '<b>' + Math.floor(rate * 100) + '%</b></span>';
+      }
+      html += '<tr class="' + (isCur ? 'cur' : '') + '"><td class="mon">' + yy + '年' + mm + '月' + (isCur ? '<small>今月（' + today.getDate() + '日まで）・このペースなら約' + fmt(Math.round(o.s / days * dim)) + '通</small>' : '') + '</td>' +
+        '<td><b>' + fmt(o.s) + '</b>通</td><td>' + (oct ? '—' : fmt(g) + '通') + '</td><td>' + ach + '</td>' +
+        '<td>' + (o.s / days).toFixed(1) + '通</td><td>' + nDays + '日</td><td>' + fmt(o.r) + '</td><td>' + pct(o.r, o.s) + '</td></tr>';
+    });
+    $('monTbl').innerHTML = html + '</tbody>';
+    $('monNote').textContent = '※送った月で数えています（共有顧客リストの日付）。1日平均＝その月の送信÷暦の日数（今月は今日まで）。過去の月の「目標に対して」は月の目標との差、今月は今日までの目標との差です。';
   }
 
   function renderChart(my) {
@@ -712,7 +866,7 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
     var any = days.some(function (d) { return by[d]; });
     if (!any) { box.innerHTML = '<div class="empty">直近14日の送信はまだありません</div>'; return; }
     var W = Math.max(320, box.clientWidth || 800), H = 220, L = 30, R = 6, T = 18, B = 26;
-    var pace = GOAL / paceDays(goalPeriod());   // 目標ペース（1日あたり）
+    var pace = goalFor(ymOf(goalPeriod().today)) / paceDays(goalPeriod());   // 目標ペース（1日あたり）
     var maxS = Math.max.apply(null, days.map(function (d) { return by[d] ? by[d].s : 0; }).concat([1, pace * 1.15]));
     var step = niceStep(maxS), top = Math.ceil(maxS / step) * step;
     var bw = (W - L - R) / days.length;
@@ -924,6 +1078,7 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
     renderKV(count(mySent));
     renderPay();
     renderNow(my);
+    renderMonths(my);
     renderCtb();
     renderChart(my);
     renderMsg(mySent);
@@ -962,7 +1117,7 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
   function load(byUser) {   // byUser＝ボタンから（押したときだけ「最新になりました！」を出す）
     var want = wantedToken();
     if (want === 'demo') {
-      S.demo = true; S.rows = demoRows(); S.me = 'みほん'; S.meKey = normKey('みほん'); S.tok = 'demo'; S.comm = demoComm(); S.pay = demoPay();
+      S.demo = true; S.rows = demoRows(); S.me = 'みほん'; S.meKey = normKey('みほん'); S.tok = 'demo'; S.comm = demoComm(); S.pay = demoPay(); S.goals = goalLoadLocal();
       setChip('demo', 'サンプル表示中');
       notice('<span><b>サンプルの数字で表示しています。</b>本人のURLで開くと、その人の数字になります。</span>');
       show(true); return;
@@ -977,6 +1132,8 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
     var payDone = false;
     if (PAY_API) S.pay = 'loading';
     loadPay(want).then(function (j) { payDone = true; S.pay = j; if (S.meKey) renderPay(); });
+    S.tok = want;
+    loadGoals(want).then(function () { if (S.meKey && !S.goalOpen) renderGoalParts(); });
     var comm = fetch(COMM_URL + '?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
     Promise.all([getText(csvUrl(LIST_GID)), getText(csvUrl(LINE_GID)).catch(function () { return ''; }), comm]).then(function (res) {
       S.rows = toRows(res[0]);
@@ -1015,6 +1172,18 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
     try { localStorage.setItem('tc-me-period', S.period); } catch (err) {}
     render();
   });
+  $('goal').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'goalOpen') { S.goalOpen = true; S.goalMsg = null; renderNow(S.rows.filter(mine)); var inp = $('goalIn'); if (inp) { inp.focus(); inp.select(); } return; }
+    if (b.id === 'goalCancel') { S.goalOpen = false; S.goalMsg = null; renderNow(S.rows.filter(mine)); return; }
+    if (b.dataset.n) { $('goalIn').value = b.dataset.n; return; }
+    if (b.id === 'goalSave') {
+      var n = Math.round(+$('goalIn').value);
+      if (!(n >= 10 && n <= 5000)) { S.goalMsg = ['err', '10〜5,000の数で入れてください。']; renderNow(S.rows.filter(mine)); return; }
+      S.goalOpen = false; saveGoal(n);
+    }
+  });
+  $('goal').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'goalIn') { e.preventDefault(); $('goalSave').click(); } });
   var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (S.meKey) renderChart(S.rows.filter(mine)); }, 150); });
 
   load();
