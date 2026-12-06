@@ -159,6 +159,18 @@ main { padding: 14px 16px calc(96px + env(safe-area-inset-bottom)); max-width: 1
 .cpick button span { font-size: 10px; line-height: 1.25; color: var(--muted); text-align: center; }
 .cpick button[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); border-color: transparent; }
 .cpick button[aria-pressed="true"] span { color: inherit; opacity: .85; }
+/* 2026-12-06 菊地さん：いま一番返信率が高い文章に色をつける */
+.cpick button { position: relative; }
+.cpick button i, .seg-pick button i { font-style: normal; font: 700 10px/1.2 var(--num); color: var(--muted); }
+.cpick button.best, .seg-pick button.best { background: var(--yellow-soft); border-color: var(--yellow); }
+.cpick button.best i, .seg-pick button.best i { color: var(--gold); }
+.cpick button.best[aria-pressed="true"], .seg-pick button.best[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); box-shadow: 0 0 0 3px var(--yellow); border-color: transparent; }
+.cpick button.best[aria-pressed="true"] i, .seg-pick button.best[aria-pressed="true"] i { color: var(--yellow); }
+.cpick button[aria-pressed="true"] i, .seg-pick button[aria-pressed="true"] i { color: inherit; opacity: .9; }
+.cpick button .crown { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: var(--yellow); color: #031147; font: 900 9.5px/1 var(--num); padding: 3px 6px; border-radius: 999px; white-space: nowrap; }
+.seg-pick button i { margin-left: 4px; }
+.ratenote { font-size: 11px; color: var(--muted); margin-top: -2px; }
+.ratenote b { color: var(--gold); }
 .qbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--yellow-soft); color: var(--ink); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; line-height: 1.5; }
 .qbar button { flex: none; border: 0; border-radius: 999px; background: var(--navy); color: #fff; font-weight: 700; font-size: 12.5px; padding: 8px 12px; cursor: pointer; }
 .note { border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.55; }
@@ -442,7 +454,7 @@ function cardHtml(c) {
     acts = '<div class="row2"><button class="btn yes" data-act="sent">✓ 送信済み</button><button class="btn no" data-act="skip">あえて送らない</button></div>';
   } else {
     // 2026-12-06 菊地さん：送る文章を A〜D からカードの上で選べるように（選んだ文章は端末に覚える・「文章を見る」で本文を表示）
-    acts = '<div class="cpick" role="group" aria-label="送る文章">' + ['A', 'B', 'C', 'D'].map(k => '<button type="button" data-act="pick" data-l="' + k + '" aria-pressed="' + (k === L) + '"><b>' + k + '</b><span>' + esc(D.tplName[k]) + '</span></button>').join('') + '</div>' +
+    acts = '<div class="cpick" role="group" aria-label="送る文章">' + ['A', 'B', 'C', 'D'].map(k => '<button type="button" data-act="pick" data-l="' + k + '" aria-pressed="' + (k === L) + '"' + bestCls(k) + '>' + (isBest(k) ? '<span class="crown">返信率No.1</span>' : '') + '<b>' + k + '</b><span>' + esc(D.tplName[k]) + '</span>' + rateTag(k) + '</button>').join('') + '</div>' + rateNote() +
       '<div class="msgline"><span>文章 <b>' + L + '</b>・宛名 <b>' + esc(name) + '様</b></span><button data-act="tpl">文章を見る・宛名を直す</button></div>' +
       '<a class="btn go' + (full ? ' off' : '') + '" data-act="go" href="' + dmUrl(c.user) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>文章' + L + 'をコピーしてInstagramを開く</a>' +
       '<div class="note y" data-after hidden>コピーしました。Instagramで<b>長押し→ペースト</b>して送信 → 続けて<b>紹介動画（2通目）</b>も送ったら、ここに戻って「送信済み」を押してね。<a href="' + esc(D.video) + '" target="_blank" rel="noopener">紹介動画</a></div>' +
@@ -552,7 +564,39 @@ function doSkip(c, el, reason) {
 function openSheet(html) { const s = $('#sheet'); s.innerHTML = '<div class="grab"></div>' + html; $('#scrim').classList.add('on'); s.classList.add('on'); return s; }
 function closeSheet() { $('#scrim').classList.remove('on'); $('#sheet').classList.remove('on'); }
 
-function tplPicker(L) { return '<div class="seg-pick">' + ['A', 'B', 'C', 'D'].map(k => '<button type="button" data-l="' + k + '" aria-pressed="' + (k === L) + '"><b>' + k + '</b>' + esc(D.tplName[k]) + '</button>').join('') + '</div>'; }
+function tplPicker(L) { return '<div class="seg-pick">' + ['A', 'B', 'C', 'D'].map(k => '<button type="button" data-l="' + k + '" aria-pressed="' + (k === L) + '"' + bestCls(k) + '><b>' + k + '</b>' + (isBest(k) ? '👑' : '') + esc(D.tplName[k]) + rateTag(k) + '</button>').join('') + '</div>' + rateNote(); }
+
+// ---- 文章ごとの返信率（2026-12-06 菊地さん「いま一番返信率が高いものがわかるように色をつけて」）----
+// 共有顧客リストの 日付・メッセージ・返信 を直接読む（運営ハブ「リスト」と同じ読み方）。直近30日・チーム全員の分。6時間は端末に置く
+const RATE_DAYS = 30, RATE_MIN = 100, RATE_TTL = 6 * 3600 * 1000;
+const SHARED_CSV = 'https://docs.google.com/spreadsheets/d/1UeSu6tEnX1OwPfV_G6rxD4dIX42_jW8EEXveBNb7kH4/gviz/tq?tqx=out:csv&headers=1&sheet=' + encodeURIComponent('顧客リスト') + '&tq=' + encodeURIComponent('select A,E,F');
+let RATE = null;   // { t, from, by: {A:{n,r}…}, best }
+function isBest(k) { return !!(RATE && RATE.best === k); }
+function bestCls(k) { return isBest(k) ? ' class="best"' : ''; }
+function rateTag(k) { const x = RATE && RATE.by[k]; return x && x.n ? '<i>返信' + (x.r / x.n * 100).toFixed(1) + '%</i>' : ''; }
+function rateNote() { return RATE && RATE.best ? '<div class="ratenote">返信率は直近' + RATE_DAYS + '日・チーム全員の送信から（' + esc(RATE.from.slice(5)) + '〜）。<b>文章' + RATE.best + '</b>がいま一番返信が来ています</div>' : ''; }
+async function loadRates() {
+  try { const c = JSON.parse(ls.get('tg_rate', '') || 'null'); if (c && Date.now() - c.t < RATE_TTL) { RATE = c; return; } } catch (e) {}
+  if (DEMO) { RATE = { t: Date.now(), from: '2026/11/07', by: { A: { n: 830, r: 12 }, B: { n: 783, r: 6 }, C: { n: 6262, r: 82 }, D: { n: 215, r: 1 } } }; RATE.best = 'A'; }
+  else {
+    try {
+      const r = await fetch(SHARED_CSV + '&_=' + Date.now(), { credentials: 'omit', cache: 'no-store' }); if (!r.ok) return;
+      const t = await r.text(); if (/^\s*[<{]/.test(t)) return;
+      const p = new Date(Date.now() + 9 * 3600e3 - (RATE_DAYS - 1) * 864e5), from = p.getUTCFullYear() + '/' + String(p.getUTCMonth() + 1).padStart(2, '0') + '/' + String(p.getUTCDate()).padStart(2, '0');
+      const by = { A: { n: 0, r: 0 }, B: { n: 0, r: 0 }, C: { n: 0, r: 0 }, D: { n: 0, r: 0 } };
+      t.split(/\r?\n/).slice(1).forEach(line => {
+        const m = line.match(/^"([^"]*)","([^"]*)","([^"]*)"/); if (!m) return;
+        const d = m[1].replace(/-/g, '/').replace(/\/(\d)(?=\/|$)/g, '/0$1'), k = m[2].trim().toUpperCase();
+        if (!by[k] || d < from) return;
+        by[k].n++; if (/[◯○〇✓✔☑]/.test(m[3]) && !/[×✕✖]/.test(m[3])) by[k].r++;
+      });
+      let best = '', bv = -1;
+      Object.keys(by).forEach(k => { const x = by[k]; if (x.n >= RATE_MIN && x.r / x.n > bv) { bv = x.r / x.n; best = k; } });
+      RATE = { t: Date.now(), from, by, best }; ls.set('tg_rate', JSON.stringify(RATE));
+    } catch (e) { return; }
+  }
+  if (D) renderCards();
+}
 
 function openTpl(c, el) {
   let L = letterOf(c), name = nameOf(c);
@@ -855,7 +899,7 @@ if (!KEY && !DEMO) {
   $('#hTitle').textContent = '専用URLで開いてください';
   $('#cards').innerHTML = '<div class="empty"><b>専用URLで開いてください</b>運営から届いた「#k=…」付きのURLで開くと使えます。</div>';
   $('#meBox').innerHTML = '';
-} else { if (!DEMO) loadCache(); load(); }
+} else { loadRates(); if (!DEMO) loadCache(); load(); }
 
 // ---- 見本（?demo=1）：架空のデータ。どこにも記録しない ----
 function demoApi(action, body) {
