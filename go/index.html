@@ -153,6 +153,12 @@ main { padding: 14px 16px calc(96px + env(safe-area-inset-bottom)); max-width: 1
 .msgline { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); }
 .msgline button { border: 0; background: none; color: var(--sky); text-decoration: underline; text-underline-offset: 3px; font-size: 12.5px; padding: 6px 0; cursor: pointer; white-space: nowrap; }
 .msgline b { color: var(--ink); }
+.cpick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.cpick button { border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 6px 4px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 48px; }
+.cpick button b { font: 900 16px/1.1 var(--num); }
+.cpick button span { font-size: 10px; line-height: 1.25; color: var(--muted); text-align: center; }
+.cpick button[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); border-color: transparent; }
+.cpick button[aria-pressed="true"] span { color: inherit; opacity: .85; }
 .qbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--yellow-soft); color: var(--ink); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; line-height: 1.5; }
 .qbar button { flex: none; border: 0; border-radius: 999px; background: var(--navy); color: #fff; font-weight: 700; font-size: 12.5px; padding: 8px 12px; cursor: pointer; }
 .note { border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.55; }
@@ -435,8 +441,10 @@ function cardHtml(c) {
     warn = '<div class="note info">共有顧客リストにもう記入されています。送っていたら「送信済み」を押してください。</div>';
     acts = '<div class="row2"><button class="btn yes" data-act="sent">✓ 送信済み</button><button class="btn no" data-act="skip">あえて送らない</button></div>';
   } else {
-    acts = '<div class="msgline"><span>文章 <b>' + L + '</b>（' + esc(D.tplName[L]) + '）・宛名 <b>' + esc(name) + '様</b></span><button data-act="tpl">見る・変える</button></div>' +
-      '<a class="btn go' + (full ? ' off' : '') + '" data-act="go" href="' + dmUrl(c.user) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>コピーしてInstagramを開く</a>' +
+    // 2026-12-06 菊地さん：送る文章を A〜D からカードの上で選べるように（選んだ文章は端末に覚える・「文章を見る」で本文を表示）
+    acts = '<div class="cpick" role="group" aria-label="送る文章">' + ['A', 'B', 'C', 'D'].map(k => '<button type="button" data-act="pick" data-l="' + k + '" aria-pressed="' + (k === L) + '"><b>' + k + '</b><span>' + esc(D.tplName[k]) + '</span></button>').join('') + '</div>' +
+      '<div class="msgline"><span>文章 <b>' + L + '</b>・宛名 <b>' + esc(name) + '様</b></span><button data-act="tpl">文章を見る・宛名を直す</button></div>' +
+      '<a class="btn go' + (full ? ' off' : '') + '" data-act="go" href="' + dmUrl(c.user) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>文章' + L + 'をコピーしてInstagramを開く</a>' +
       '<div class="note y" data-after hidden>コピーしました。Instagramで<b>長押し→ペースト</b>して送信 → 続けて<b>紹介動画（2通目）</b>も送ったら、ここに戻って「送信済み」を押してね。<a href="' + esc(D.video) + '" target="_blank" rel="noopener">紹介動画</a></div>' +
       '<div class="row2"><button class="btn yes" data-act="sent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>送信済み</button><button class="btn no" data-act="skip">あえて送らない</button></div>';
   }
@@ -479,7 +487,16 @@ function bindCards() {
     else if (act === 'skip') openSkip(c, el);
     else if (act === 'skipOthers') doSkip(c, el, 'ほかの人が送信済み');
     else if (act === 'tpl') openTpl(c, el);
+    else if (act === 'pick') pickTpl(c, b.dataset.l);
   });
+}
+
+// カードで選んだ文章は、この端末の「いつもの文章」にする（ほかのカード・さがすも同じ文章になる）
+function pickTpl(c, L) {
+  if (!D.tpl[L]) return;
+  ls.set('tg_defmsg', L); D.cards.forEach(x => ls.del('tg_msg_' + x.id));
+  const y = window.scrollY; renderCards(); window.scrollTo(0, y);
+  toast('文章' + L + '（' + D.tplName[L] + '）にしました');
 }
 
 function onGo(c, el) {
@@ -546,7 +563,7 @@ function openTpl(c, el) {
     '<button class="btn line" id="tClose" type="button">閉じる</button>');
   const draw = () => { $('#tPrev', s).innerHTML = previewHtml(L, name); };
   draw();
-  $$('.seg-pick button', s).forEach(b => b.onclick = () => { L = b.dataset.l; $$('.seg-pick button', s).forEach(x => x.setAttribute('aria-pressed', x === b)); ls.set('tg_msg_' + c.id, L); draw(); });
+  $$('.seg-pick button', s).forEach(b => b.onclick = () => { L = b.dataset.l; $$('.seg-pick button', s).forEach(x => x.setAttribute('aria-pressed', x === b)); ls.set('tg_defmsg', L); D.cards.forEach(x => ls.del('tg_msg_' + x.id)); draw(); });
   $('#tName', s).oninput = e => { name = e.target.value.trim() || nameOf(c); ls.set('tg_name_' + c.id, e.target.value.trim()); draw(); };
   $('#tGo', s).onclick = () => { closeSheet(); renderCards(); const el2 = $('.card[data-id="' + c.id + '"]'); onGo(c, el2 || el); };
   $('#tClose', s).onclick = () => { closeSheet(); renderCards(); };
