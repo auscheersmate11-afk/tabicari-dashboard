@@ -493,7 +493,7 @@ section:first-of-type{padding-top:12px}
       return '<div class="mile' + (i === idx ? ' you' : '') + '">' + (i === idx ? '<span class="here">いまの自分はこのあたり</span>' : '') +
         '<h3><i>' + p.m + '</i>' + p.label + '</h3>' +
         '<div class="meter"><div class="l"><span>売上に届いた人</span><b>' + p.sale + '%</b></div><div class="t"><i style="width:' + p.sale + '%"></i></div></div>' +
-        (p.deal != null ? '<div class="meter deal"><div class="l"><span>そのうち成約まで進んだ人</span><b>' + p.deal + '%</b></div><div class="t"><i style="width:' + p.deal + '%"></i></div></div>' : '') +
+        (p.deal != null ? '<div class="meter deal"><div class="l"><span>成約まで進んだ人</span><b>' + p.deal + '%</b></div><div class="t"><i style="width:' + p.deal + '%"></i></div></div>' : '') +
         '</div>';
     }).join('');
   }
