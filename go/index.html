@@ -484,7 +484,7 @@ function renderCards() {
   const box = $('#cards');
   if (!list.length) {
     box.innerHTML = '<div class="empty"><b>' + (D.cards.length ? '今日の分はぜんぶ終わり！' : 'いま送る人はいません') + '</b>' +
-      (D.stats.today ? '今日は ' + D.stats.today + '通 送りました。' : '') + '明日の朝7時台に、次の送り先が届きます。自分で見つけた人は「さがす」から。</div>';
+      (D.stats.today ? '今日は ' + D.stats.today + '通 送りました。' : '') + '前の日の分を終えたときは、<b>数分で今日の残りが届きます</b>（この画面は自動で更新します）。今日の分を全部配り終えていたら、明日の朝7時台に次の送り先が届きます。自分で見つけた人は「さがす」から。</div>';
   } else box.innerHTML = rateNote().replace('class="ratenote"', 'class="ratenote" style="margin:0 2px 10px"') + list.map(cardHtml).join('');   // 面談獲得率の説明はカードの上に1回だけ
 }
 
@@ -552,11 +552,12 @@ function afterSend(j) {
   if (!D.cards.filter(c => !hidden(c.id)).length && n < D.limit) burst();
 }
 
+// 2026-12-07 「送らない」も送信済みと同じ記入待ちに入れる（前はその場で待っていて、混んでいると失敗→カードが戻っていた）
 function doSkip(c, el, reason) {
   later(c, el, '「送らない」にしました', async () => {
-    const j = await api('skip', { id: c.id, reason });
-    if (j.ok) { D.cards = D.cards.filter(x => x.id !== c.id); ls.del('tg_open_' + c.id); }
-    else toast(errMsg(j));
+    setSendQ(sendQ().filter(x => x.id !== c.id).concat([{ a: 'skip', id: c.id, u: c.user, reason, t: Date.now(), d: D ? D.today : '' }]));
+    ls.del('tg_open_' + c.id);
+    await flushSendQ();
   });
 }
 
@@ -640,7 +641,9 @@ function bindFind() {
     $('#q').value = q;
     const seq = ++findSeq, res = $('#res');
     clearTimeout(findSlow);
-    if (sendQ().some(x => x.a !== 'sent' && x.u === q)) { res.innerHTML = '<div class="note ok"><div class="big">記入中です</div>@' + esc(q) + ' は「送った！」を押したところです。</div>'; return; }
+    if (q === lastCheck.q && Date.now() - lastCheck.t < 4000) return;   // 2026-12-07 貼り付け＋Enter＋ボタンで同じ人を何回も調べていた（サーバーが混む）
+    lastCheck = { q, t: Date.now() };
+    if (sendQ().some(x => x.a !== 'sent' && x.a !== 'skip' && x.u === q)) { res.innerHTML = '<div class="note ok"><div class="big">記入中です</div>@' + esc(q) + ' は「送った！」を押したところです。</div>'; return; }
     res.innerHTML = '<div class="skel" style="height:80px"></div><div class="wait">@' + esc(q) + ' を調べています…</div>';
     findSlow = setTimeout(() => { const w = $('.wait', res); if (w && seq === findSeq) w.textContent = 'みんなのリストと照らし合わせています。あと少し…'; }, 3500);
     const j = await api('check', { q });
@@ -656,7 +659,7 @@ function bindFind() {
   // 先頭の @ と空白は入れなくてよい（@ は欄の左に出している）。URL はユーザー名にする
   $('#q').addEventListener('input', e => { const v = e.target.value, n = /instagram\.com\//i.test(v) ? parseUser(v) : v.replace(/^\s*@/, '').replace(/\s+/g, ''); if (n !== v) e.target.value = n; });
 }
-let findRestored = false;
+let findRestored = false, lastCheck = { q: '', t: 0 };
 function restoreFindOnce() { if (!findRestored && D) { findRestored = true; restoreFind(); } }
 
 // さがすの結果を端末に置く（Instagram から戻ったときにページが読み直されても、「送った！」まで続けられるように）
@@ -674,7 +677,7 @@ function restoreFind() {
 // 項目：{a:'add'|'sent', u, id, msg, day, t, d}（a が無いのは前の版の「送った！」）
 function sendQ() { try { return JSON.parse(ls.get('tg_sendq', '[]')) || []; } catch (e) { return []; } }
 function setSendQ(a) { if (a.length) ls.set('tg_sendq', JSON.stringify(a)); else ls.del('tg_sendq'); renderQBar(); }
-const qKey = it => it.a === 'sent' ? 'i:' + it.id : 'u:' + it.u;
+const qKey = it => it.a === 'sent' || it.a === 'skip' ? 'i:' + it.id : 'u:' + it.u;
 // 送信待ちが「何日前に送った分か」：押した日（日本時間）から数える。次の日以降に記入するときも、押した日の日付で記入する（2026-12-04 朝に前の日の分が今日に数えられて上限で止まったため）
 const ymdJst = ms => { const p = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(ms)); const g = t => (p.find(x => x.type === t) || {}).value; return g('year') + '/' + g('month') + '/' + g('day'); };
 const ymdMs = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
@@ -684,59 +687,84 @@ function qBack(it) {
   return Math.min(3, (+it.day || 0) + late);
 }
 // 今日の数に入っている送信待ち（前の日に送った分を記入するものは今日に数えない）
-const qToday = q => q.filter(x => !qBack(x)).length;
+const qToday = q => q.filter(x => x.a !== 'skip' && !qBack(x)).length;
 function undoCount(it) { if (D) { if (!it || !qBack(it)) D.stats.today = Math.max(0, D.stats.today - 1); D.stats.month = Math.max(0, D.stats.month - 1); D.stats.total = Math.max(0, D.stats.total - 1); render(); } }
 // もう一度送っても意味がない返事（それ以外＝通信・混雑・サーバーの不調・合言葉の読み違いなどは、端末に残してまた送る）
 const FINAL_ERR = ['limit', 'q', 'msg', 'id', 'state', 'reason'];
 let qBusy = 0, qTimer = 0, qSynced = 0;
 const qLate = it => it.a === 'sent' && qBack(it) > 0 && !!it.u;
-function qReq(it) {
+// 2026-12-07 サーバーには記入待ちを「まとめて1回」で送る（action:"batch"）。項目：{a:'sent', id, msg} | {a:'skip', id, reason} | {a:'add', q, msg, day}
+function qItem(it) {
   const back = qBack(it);
-  return it.a === 'sent' && !qLate(it) ? ['sent', { id: it.id, msg: it.msg }] : ['addSelf', Object.assign({ q: it.u, msg: it.msg }, back ? { day: back } : {})];
+  if (it.a === 'skip') return { a: 'skip', id: it.id, reason: it.reason };
+  if (it.a === 'sent' && !qLate(it)) return { a: 'sent', id: it.id, msg: it.msg };
+  return Object.assign({ a: 'add', q: it.u, msg: it.msg }, back ? { day: back } : {});
 }
-// 画面を離れる瞬間（Instagram に移る・閉じる）は、順番待ちをせずに全部を一度に送る（2026-12-04）。
-// 前は1件ずつ返事を待っていたので、1件目の途中で止まると残りが次に開くまで届かなかった。返事は待たない（二重に届いてもサーバーは「もう記入済み」と返すだけ。端末の記入待ちは次の flushSendQ で片付く）
+const Q_CHUNK = 40;
+// 画面を離れる瞬間（Instagram に移る・閉じる）は、全部を1回で送る（返事は待たない。二重に届いてもサーバーは「もう記入済み」と返すだけ）。
+// 2026-12-07 前は1件ずつ同時に送っていたので、記入待ちが多い人だと一度に50件以上がサーバーに届き、順番待ちで「混み合っています」になっていた
 function beaconSendQ() {
   if (DEMO || !KEY) return;
-  const q = sendQ(), now = Date.now(); let ch = 0;
-  q.forEach(it => {
-    if (it.bt && now - it.bt < 60000) return;
-    const [act, body] = qReq(it);
-    try { fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ action: act, key: KEY }, body)), keepalive: true, redirect: 'follow' }).catch(() => {}); it.bt = now; ch++; } catch (e) {}
-  });
-  if (ch) ls.set('tg_sendq', JSON.stringify(q));
+  const q = sendQ(), now = Date.now(), go = q.filter(it => !(it.bt && now - it.bt < 60000)).slice(0, Q_CHUNK);
+  if (!go.length) return;
+  try { fetch(API, { method: 'POST', body: JSON.stringify({ action: 'batch', key: KEY, items: go.map(qItem) }), keepalive: true, redirect: 'follow' }).catch(() => {}); } catch (e) { return; }
+  go.forEach(it => { it.bt = now; });
+  ls.set('tg_sendq', JSON.stringify(q));
+}
+// 1件分の返事を画面に反映する。true＝端末の記入待ちから消してよい
+function qApply(it, r) {
+  if (!r.ok && FINAL_ERR.indexOf(r.error) < 0) return false;   // また後で（端末に残す）
+  const late = qLate(it);
+  if (it.a === 'skip') {
+    if (D && (r.ok || r.error === 'id' || r.error === 'state')) D.cards = D.cards.filter(x => x.id !== it.id);
+    if (!r.ok) toast(errMsg(r));
+    return true;
+  }
+  if (late && D) D.cards = D.cards.filter(x => x.id !== it.id);
+  if (it.a === 'sent' && !late) {
+    if (D && (r.ok || r.error === 'id' || r.error === 'state')) D.cards = D.cards.filter(x => x.id !== it.id);
+    if (r.ok) { if (r.others) toast('記録しました（ほかの人も送っていた相手でした）'); if (r.kind === 'already' || !r.row) undoCount(it); }
+    else { toast('@' + (it.u || '') + '：' + errMsg(r)); undoCount(it); if (r.error === 'id' || r.error === 'state') setTimeout(load, 300); }
+    return true;
+  }
+  if (r.ok && r.kind === 'ok') return true;
+  if (r.ok && r.stopped) {
+    if (r.kind === 'mine') { undoCount(it); return true; }   // もう自分の行がある（二重には書かない。前に届いていた分）
+    const why = r.kind === 'others' ? (r.by ? r.by + 'さんが' : 'ほかの人が') + '先に送っていました' : r.kind === 'assigned' ? 'ほかの人に配布中の相手でした' : '運営がもう送った相手でした';
+    showOver('⚠️', '@' + esc(it.u) + ' は記入しませんでした', '<p>' + esc(why) + '。共有顧客リストには書いていません（手で書かないでください）。</p>', 'OK');
+    undoCount(it); return true;
+  }
+  toast('@' + it.u + '：' + errMsg(r)); undoCount(it); return true;
 }
 async function flushSendQ() {
-  if (DEMO) { const ids = sendQ().filter(x => x.a === 'sent').map(x => x.id); if (D) D.cards = D.cards.filter(c => ids.indexOf(c.id) < 0); setSendQ([]); return; }
+  if (DEMO) { const ids = sendQ().filter(x => x.a === 'sent' || x.a === 'skip').map(x => x.id); if (D) D.cards = D.cards.filter(c => ids.indexOf(c.id) < 0); setSendQ([]); return; }
   if (!KEY || !sendQ().length) { renderQBar(); return; }
   if (qBusy && Date.now() - qBusy < 120000) return;   // 2分たっても終わらないのは止まっている（前はここで永久に止まった）
   qBusy = Date.now(); clearTimeout(qTimer); renderQBar();
-  let sent = 0, done = 0;
+  let done = 0, oldServer = false;
   try {
-    for (const it of sendQ()) {
-      // 前の日に押した分は、その日の日付で記入（今日の数・今日の上限に入れない）。カードの「送信済み」も addSelf の day で記入すると、台帳も送信済になる
-      const late = qLate(it), [act, body] = qReq(it);
-      const r = await api(act, body, 3, true);
-      if (!r.ok && FINAL_ERR.indexOf(r.error) < 0) break;   // また後で（端末に残す）
-      setSendQ(sendQ().filter(x => qKey(x) !== qKey(it))); done++;
-      if (late && D) D.cards = D.cards.filter(x => x.id !== it.id);
-      if (it.a === 'sent' && !late) {
-        if (D && (r.ok || r.error === 'id' || r.error === 'state')) D.cards = D.cards.filter(x => x.id !== it.id);
-        if (r.ok) { sent++; if (r.others) toast('記録しました（ほかの人も送っていた相手でした）'); if (r.kind === 'already' || !r.row) undoCount(it); }
-        else { toast('@' + (it.u || '') + '：' + errMsg(r)); undoCount(it); if (r.error === 'id' || r.error === 'state') setTimeout(load, 300); }
-        continue;
+    for (let round = 0; round < 5 && sendQ().length; round++) {
+      const go = sendQ().slice(0, Q_CHUNK);
+      const j = await api('batch', { items: go.map(qItem) }, 3, true);
+      if (!j.ok && j.error === 'action') { oldServer = true; break; }
+      if (!j.ok || !Array.isArray(j.results)) break;   // 通信・混雑：端末に残して後で
+      const gone = new Set();
+      go.forEach((it, i) => { const r = j.results[i]; if (r && qApply(it, r)) { gone.add(qKey(it)); done++; } });
+      setSendQ(sendQ().filter(x => !gone.has(qKey(x))));
+      render();
+      if (gone.size < go.length) break;   // 残りは後で
+    }
+    if (oldServer) {   // 前の版のサーバー（batch が無い）：1件ずつ
+      for (const it of sendQ()) {
+        const x = qItem(it), act = x.a === 'add' ? 'addSelf' : x.a, body = Object.assign({}, x); delete body.a;
+        const r = await api(act, body, 3, true);
+        if (!qApply(it, r)) break;
+        setSendQ(sendQ().filter(y => qKey(y) !== qKey(it))); done++;
       }
-      if (r.ok && r.kind === 'ok') sent++;
-      else if (r.ok && r.stopped) {
-        if (r.kind === 'mine') { undoCount(it); continue; }   // もう自分の行がある（二重には書かない。前に届いていた分）
-        const why = r.kind === 'others' ? (r.by ? r.by + 'さんが' : 'ほかの人が') + '先に送っていました' : r.kind === 'assigned' ? 'ほかの人に配布中の相手でした' : '運営がもう送った相手でした';
-        showOver('⚠️', '@' + esc(it.u) + ' は記入しませんでした', '<p>' + esc(why) + '。共有顧客リストには書いていません（手で書かないでください）。</p>', 'OK');
-        undoCount(it);
-      } else { toast('@' + it.u + '：' + errMsg(r)); undoCount(it); }
     }
   } finally { qBusy = 0; }
   renderQBar();
-  if (sendQ().length) qTimer = setTimeout(flushSendQ, 20000);
+  if (sendQ().length) qTimer = setTimeout(flushSendQ, 15000);
   else if (done && Date.now() - qSynced > 30000 && !pend.size) { qSynced = Date.now(); load(); }   // 全部届いたら、サーバーの本当の数に合わせる
 }
 // 送信待ちが残っているあいだは上に出す（「記入したつもり」で止まらないように）
@@ -857,7 +885,7 @@ async function load() {
     return;
   }
   D = j; loadedAt = Date.now();
-  { const q = sendQ(); D.stats.today += qToday(q); D.stats.month += q.length; D.stats.total += q.length; }   // まだ届いていない「送った！」「送信済み」の分
+  { const q = sendQ(), n = q.filter(x => x.a !== 'skip').length; D.stats.today += qToday(q); D.stats.month += n; D.stats.total += n; }   // まだ届いていない「送った！」「送信済み」の分
   render(); saveCache(); firstRun(); restoreFindOnce(); flushSendQ();
 }
 // 前回の中身を端末に置いて、開いた瞬間に出す（サーバーの返事は数秒かかるため。届いたら差し替える）
@@ -888,6 +916,12 @@ document.addEventListener('visibilitychange', () => {
 });
 
 window.addEventListener('online', () => { qBusy = 0; flushSendQ(); });
+// 2026-12-07 カードが無いあいだは2分ごとに読み直す（前の日の分を終えると、数分でサーバーが今日の残りを配るため）
+setInterval(() => {
+  if (DEMO || !KEY || !D || document.visibilityState !== 'visible' || pend.size || loading) return;
+  if (sendQ().length) { flushSendQ(); return; }
+  if (!D.cards.filter(c => !hidden(c.id)).length && Date.now() - loadedAt > 110000) load();
+}, 30000);
 window.addEventListener('pageshow', () => flushSendQ());
 window.addEventListener('pagehide', () => { pend.forEach((p, id) => { clearTimeout(p.timer); pend.delete(id); p.run(); }); beaconSendQ(); });   // 更新・閉じるときも、取り消し待ちの「送信済み」を記入待ちに入れてから送る
 $$('[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
