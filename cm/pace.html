@@ -366,22 +366,10 @@ section:first-of-type{padding-top:12px}
   </div>
 </section>
 
-<section id="journey">
-  <div class="wrap">
-    <div class="sec-head">
-      <div class="eyebrow">02 · JOURNEY</div>
-      <h2>売上を作るまでの期間は？</h2>
-      <p>受講生のこれまでの実績を、入会した日から数えています。</p>
-    </div>
-    <div class="jtop" id="jtop"></div>
-    <div class="road" id="road"></div>
-  </div>
-</section>
-
 <section id="revenue">
   <div class="wrap">
     <div class="sec-head">
-      <div class="eyebrow">03 · REVENUE</div>
+      <div class="eyebrow">02 · REVENUE</div>
       <h2>収益シミュレーション</h2>
       <p>上で決めた1日の件数を続けたとき、1年に増える取引先と、自分に入る利益の目安です。</p>
     </div>
@@ -482,23 +470,7 @@ section:first-of-type{padding-top:12px}
     $('useMine').addEventListener('click', function () { $('perDay').value = Math.max(1, Math.round(MY)); renderGoal(false); renderRevenue(); });
   }
 
-  /* ---------- 2. 売上を作るまでの期間 ---------- */
-  function renderJourney() {
-    var f = D.firstDeal;
-    $('jtop').innerHTML =
-      '<div class="jbig"><div class="k">初めての成約まで（成約まで進んだ人の中央値）</div><div class="v">約' + f.median + '<span>か月</span></div><div class="d">早い人は' + f.fastest + '、長い人は' + f.longest + '</div></div>' +
-      '<div class="jbig"><div class="k">最初の連絡から注文まで</div><div class="v">約' + f.contactToDeal + '<span>か月</span></div><div class="d">多くの場合。早いと' + f.contactFastest + '</div></div>';
-    var idx = -1;   // 「いまの自分はこのあたり」は出さない（菊地さん 12/8）
-    $('road').innerHTML = D.points.map(function (p, i) {
-      return '<div class="mile' + (i === idx ? ' you' : '') + '">' + (i === idx ? '<span class="here">いまの自分はこのあたり</span>' : '') +
-        '<h3><i>' + p.m + '</i>' + p.label + '</h3>' +
-        '<div class="meter"><div class="l"><span>売上に届いた人</span><b>' + p.sale + '%</b></div><div class="t"><i style="width:' + p.sale + '%"></i></div></div>' +
-        (p.deal != null ? '<div class="meter deal"><div class="l"><span>成約まで進んだ人</span><b>' + p.deal + '%</b></div><div class="t"><i style="width:' + p.deal + '%"></i></div></div>' : '') +
-        '</div>';
-    }).join('');
-  }
-
-  /* ---------- 3. 収益シミュレーション ---------- */
+  /* ---------- 2. 収益シミュレーション ---------- */
   function man(v) { return v >= 1e8 ? fmt(v / 1e8, 2) + '億円' : fmt(Math.round(v / 1e4)) + '万円'; }
   function renderRevenue() {
     var d = +$('perDay').value, days = +$('actDays').value;
@@ -539,8 +511,8 @@ section:first-of-type{padding-top:12px}
   var ad = load('actDays'); if (ad) $('actDays').value = ad;
   var pd = load('perDay');
   if (pd) { $('perDay').value = pd; renderGoal(false); } else renderGoal(true);
-  renderJourney(); renderRevenue();
-  $('asof').textContent = '平均の割合は' + D.funnelAsOf + '時点、売上までの期間は' + D.habitAsOf + '時点の受講生全体の実績です。入れた数字はこの端末の中だけに残ります。';
+  renderRevenue();
+  $('asof').textContent = '平均の割合は' + D.funnelAsOf + '時点の受講生全体の実績です。入れた数字はこの端末の中だけに残ります。';
   // 高さを親ページに伝える（iframe の高さ合わせ）
   function tell() { try { parent.postMessage({ mgPaceH: document.documentElement.scrollHeight }, '*'); } catch (e) {} }
   new ResizeObserver(tell).observe(document.body); tell();
