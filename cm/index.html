@@ -1091,7 +1091,6 @@ function ruleCard(GR, N) {
 // 「いつまでに・成約を何件」を決めると、みんなの平均の割合から必要なペースを逆算し、自分の直近4週・みんなの平均とくらべる。
 // みんなの平均＝抹茶事業ダッシュボード（MY PACE と同じ、2026年10月25日時点）：送信・返信・アンケート・サンプル発送・成約。
 const PACE_AVG = { asof: '2026年10月25日', f: [15815, 1654, 231, 143, 10] };
-const PACE_HI = 200 / 90;   // 90日で200件 ≒ 1日2.2件（売上に届いた人に多い続け方）
 function paceGoal() {
   let g = {}; try { g = JSON.parse(ls.get('cm_pace_goal', '{}')) || {}; } catch (e) {}
   return { m: Math.min(12, Math.max(1, +g.m || 6)), n: Math.min(10, Math.max(1, +g.n || 1)) };
@@ -1116,7 +1115,7 @@ function paceSec(N) {
   const t = new Date(todayJst().replace(/\//g, '-') + 'T00:00:00'), dl = new Date(t); dl.setMonth(t.getMonth() + g.m);
   const dlS = dl.getFullYear() + '年' + (dl.getMonth() + 1) + '月' + dl.getDate() + '日';
   const rec = Math.ceil(perDeal / 180), ok = my >= needC - 0.05, gap = Math.max(0, needC - my), gapS = gap >= 10 ? Math.ceil(gap) : gap.toFixed(1);
-  const mx = Math.max(needC, my, PACE_HI, rec) * 1.12, w = v => Math.min(100, v / mx * 100).toFixed(1);
+  const mx = Math.max(needC, my, rec) * 1.12, w = v => Math.min(100, v / mx * 100).toFixed(1);
   const bar = (cls, k, v, note) => '<div class="pc-row ' + cls + '"><div class="pc-k"><span>' + k + '</span><b>1日 ' + (Number.isInteger(v) ? v : v.toFixed(1)) + '<small>通</small></b></div><div class="pc-bar"><i style="width:' + w(v) + '%"></i></div>' + (note ? '<div class="pc-n">' + note + '</div>' : '') + '</div>';
   const opt = (a, b, cur, u) => { let o = ''; for (let i = a; i <= b; i++) o += '<option value="' + i + '"' + (i === cur ? ' selected' : '') + '>' + i + u + '</option>'; return o; };
   const lab = ['送信', '返信', 'アンケート', 'サンプル', '成約'];
@@ -1129,7 +1128,6 @@ function paceSec(N) {
     '<div class="pc-hero"><small>' + dlS + 'までに 成約' + g.n + '件 には</small><div>1日 <b>' + needC + '</b> 通</div><em>' + g.m + 'ヶ月で 約' + fmtN(Math.round(total)) + '通（休みの日も入れた平均。週5日送るなら1日' + Math.ceil(total / (g.m * 30 * 5 / 7)) + '通）</em></div>' +
     bar('need', '目標に必要', needC, '') +
     bar('me', 'あなた（直近4週）', my, ok ? '✓ 目標のペースに届いています' : '目標まで 1日あと <b>' + gapS + '</b>通') +
-    bar('hi', '売上に届いた人に多いペース', PACE_HI, '90日で200通（みんなの実績から）') +
     '<div class="pc-say' + (ok ? ' ok' : '') + '">' + (ok ? '✨ 今のペースのままで、' + dlS + 'までに成約 <b>' + myDeals.toFixed(1) + '件</b> に届く計算です。'
       : '今のペースだと ' + dlS + 'までに成約 <b>' + myDeals.toFixed(1) + '件</b>。1日あと <b>' + gapS + '</b>通 ふやすと目標に届きます。') + '</div>' +
     '<div class="pc-rec' + (my >= rec ? ' ok' : '') + '"><span class="tag">おすすめ</span><div><b>1日' + rec + '通以上</b><small>6ヶ月以内に成約1件に届くペース（みんなの平均の割合で計算）</small></div>' + (my >= rec ? '<em>✓ クリア</em>' : '') + '</div>' +
@@ -1200,7 +1198,7 @@ function renderMe() {
     '</section>';
 
   // 目標までの数字（いつまでに・成約何件 → 必要なペースと今の自分）
-  h += paceSec(N);
+  if (!(CH && !CH.done)) h += paceSec(N);   // 同期グループの21日間チャレンジに挑戦中の人には出さない（菊地さん 12/8）
 
   // 成果の流れ（これまで）
   if (H) {
