@@ -69,10 +69,12 @@ a { color: var(--sky); }
 @keyframes spin { to { transform: rotate(360deg); } }
 main { padding: 14px 16px calc(96px + env(safe-area-inset-bottom)); max-width: 1080px; width: 100%; margin: 0 auto; }
 #v-me { margin: -14px -16px 0; }
-.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(3, 1fr);
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(var(--tabs, 4), 1fr);
   background: var(--surface); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
 .tab { border: 0; background: none; display: grid; justify-items: center; gap: 2px; padding: 6px 0; font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; border-radius: 12px; position: relative; }
 .tab svg { width: 24px; height: 24px; }
+.goal-frame { display: block; width: 100%; min-height: 80vh; border: 0; border-radius: 0 0 28px 28px; background: transparent; }
+@media (min-width: 860px) { .goal-frame { border-radius: 28px; } }
 .tab[aria-selected="true"] { color: var(--ink); background: var(--soft); }
 .tab .badge, .nav-btn .badge { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; border-radius: 9px; background: var(--yellow); color: #031147;
   font: 700 11px/18px var(--num); text-align: center; padding: 0 5px; }
@@ -309,43 +311,6 @@ table.msg th { font-size: 12px; color: var(--muted); font-weight: 700; }
 .pace { margin-top: 12px; border-radius: 14px; padding: 10px 12px; font-size: 13px; font-weight: 700; display: flex; gap: 8px; align-items: center; }
 .pace.ok { background: var(--ok-soft); color: var(--ok); } .pace.go { background: var(--yellow-soft); color: var(--gold); } .pace.warn { background: var(--warn-soft); color: var(--warn); }
 .pace .e { font-size: 20px; }
-/* 目標までの数字（2026-12-08） */
-.mypace .pc-set { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
-.mypace .pc-set label { flex: 1 1 140px; display: grid; gap: 4px; font-size: 12px; font-weight: 900; color: var(--muted); }
-.mypace .pc-set select { font: 900 16px var(--font); color: var(--ink); background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
-.mypace .pc-hero { background: var(--navy); color: #fff; border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; }
-:root[data-theme="dark"] .mypace .pc-hero { background: #1b2a57; }
-.mypace .pc-hero small { font-size: 12.5px; opacity: .85; font-weight: 700; }
-.mypace .pc-hero div { font-size: 16px; font-weight: 900; }
-.mypace .pc-hero b { font: 700 40px/1.1 var(--num); color: var(--yellow); }
-.mypace .pc-hero em { display: block; font-style: normal; font-size: 11.5px; opacity: .8; }
-.mypace .pc-row { margin-top: 10px; }
-.mypace .pc-k { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; font-weight: 700; }
-.mypace .pc-k b { font: 700 18px var(--num); }
-.mypace .pc-k small { font: 900 11px var(--font); color: var(--muted); margin-left: 2px; }
-.mypace .pc-bar { height: 10px; border-radius: 99px; background: var(--soft); overflow: hidden; margin-top: 4px; }
-.mypace .pc-bar i { display: block; height: 100%; border-radius: 99px; background: var(--navy2); }
-.mypace .me .pc-bar i { background: var(--yellow); }
-.mypace .hi .pc-bar i { background: var(--sky); opacity: .55; }
-.mypace .pc-n { font-size: 11.5px; color: var(--muted); }
-.mypace .pc-say { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--warn-soft); font-size: 13px; }
-.mypace .pc-say.ok { background: var(--ok-soft); }
-.mypace .pc-rec { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--yellow-soft); font-size: 13px; }
-.mypace .pc-rec .tag { flex: none; background: var(--yellow); color: var(--yellow-ink); font-weight: 900; font-size: 11px; padding: 3px 8px; border-radius: 99px; }
-.mypace .pc-rec b { font-size: 15px; } .mypace .pc-rec small { display: block; font-size: 11.5px; color: var(--muted); }
-.mypace .pc-rec em { margin-left: auto; flex: none; font-style: normal; font-weight: 900; font-size: 12px; color: var(--ok); }
-.mypace .pc-rec.ok { background: var(--ok-soft); }
-.mypace .pc-h { font-size: 13.5px; margin: 16px 0 6px; }
-.mypace .pc-t { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; }
-.mypace .pc-t th { color: var(--muted); font-weight: 700; padding: 3px 1px; }
-.mypace .pc-t td { padding: 6px 1px; border-top: 1px solid var(--line); font: 700 14px var(--num); }
-.mypace .pc-t td:first-child { text-align: left; font: 700 11.5px var(--font); color: var(--muted); white-space: nowrap; }
-.mypace .pc-t tr.me td:not(:first-child) { color: var(--gold); }
-.mypace .pc-stg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.mypace .pc-stg div { border: 1px solid var(--line); border-radius: 12px; padding: 8px; display: grid; gap: 1px; }
-.mypace .pc-stg span { font-size: 11px; color: var(--muted); font-weight: 900; }
-.mypace .pc-stg b { font: 700 20px var(--num); }
-.mypace .pc-stg small { font-size: 11px; color: var(--muted); }
 .pgrid { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; margin: 12px 0 14px; }
 @media (max-width: 560px) { .pgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pcell.main { grid-column: 1 / -1; } }
 .pcell { display: grid; gap: 3px; align-content: start; border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--surface); min-width: 0; }
@@ -529,6 +494,7 @@ details.old { margin-top: 10px; } details.old summary { cursor: pointer; font-si
     <button class="nav-btn" data-tab="today" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>今日<span class="badge" data-badge hidden></span></button>
     <button class="nav-btn" data-tab="find" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg>さがす</button>
     <button class="nav-btn" data-tab="me" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>自分</button>
+    <button class="nav-btn" data-tab="goal" aria-selected="false" data-goaltab><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>目標</button>
     <div class="me" data-who></div>
     <button class="icon-btn" data-reload><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>最新にする</button>
   </aside>
@@ -570,12 +536,16 @@ details.old { margin-top: 10px; } details.old summary { cursor: pointer; font-si
       <section id="v-me" hidden>
         <div id="meBox"><div class="skel"></div></div>
       </section>
+      <section id="v-goal" hidden>
+        <iframe id="goalFrame" class="goal-frame" title="目標とペース"></iframe>
+      </section>
     </main>
   </div>
   <nav class="tabbar">
     <button class="tab" data-tab="today" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>今日<span class="badge" data-badge hidden></span></button>
     <button class="tab" data-tab="find" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg>さがす</button>
     <button class="tab" data-tab="me" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>自分</button>
+    <button class="tab" data-tab="goal" aria-selected="false" data-goaltab><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>目標</button>
   </nav>
 </div>
 
@@ -735,6 +705,8 @@ function renderHero() {
   $('#hero').classList.toggle('done', !open && sent > 0);
   $('#hTitle').innerHTML = !open ? (sent ? '今日の分ぜんぶ完了！おつかれさまでした🎉' : '今は送る相手がいません') : 'のこり<span class="num"> ' + left + ' </span>件';
   const CH = (typeof H !== 'undefined' && H) ? syncCh() : null;
+  goalTabVis();
+  if (!$('#v-goal').hidden) loadGoal();
   $('#hMeta').innerHTML = '<span>配布の残り<b>' + open + '</b>件</span>' + (CH ? '<span>' + (CH.done ? '21日間チャレンジ<b>達成</b>' : CH.started ? '21日間チャレンジ<b>' + Math.min(21, CH.day || 1) + '</b>日目' : '21日間チャレンジ あと<b>21</b>日') + '</span><span>今月<b>' + s.month + '</b>通</span>'
     : '<span>今月<b>' + s.month + '</b>/ ' + (((typeof H !== 'undefined' && H) ? (groupRule() || {}).month : 0) || D.goal || GOAL_MONTH) + '通</span>') + '<span>連続<b>' + s.streak + '</b>日</span>';
 }
@@ -1087,14 +1059,6 @@ function ruleCard(GR, N) {
   return '<div class="rule ' + st + '"><div class="rk">' + esc(GR.group) + '<span>' + esc(GR.label) + '</span></div><div class="rv"><b>' + ok + '</b> / ' + day + '日<em>今月 送れた日</em></div><div class="gbar ' + st + '"><span class="fill" data-w="' + (ok / Math.max(1, day) * 100).toFixed(1) + '"></span></div><div class="rn">' + note + '</div></div>';
 }
 
-// ===== 目標までの数字（MY PACE を Matcha GO! に、2026-12-08 菊地さん） =====
-// 「いつまでに・成約を何件」を決めると、みんなの平均の割合から必要なペースを逆算し、自分の直近4週・みんなの平均とくらべる。
-// みんなの平均＝抹茶事業ダッシュボード（MY PACE と同じ、2026年10月25日時点）：送信・返信・アンケート・サンプル発送・成約。
-const PACE_AVG = { asof: '2026年10月25日', f: [15815, 1654, 231, 143, 10] };
-function paceGoal() {
-  let g = {}; try { g = JSON.parse(ls.get('cm_pace_goal', '{}')) || {}; } catch (e) {}
-  return { m: Math.min(12, Math.max(1, +g.m || 6)), n: Math.min(10, Math.max(1, +g.n || 1)) };
-}
 // 直近28日の送信（今日を含む）。日別が無い月は、その月の合計を日数で割った数で埋める
 function paceRecent(N) {
   const t = new Date(todayJst().replace(/\//g, '-') + 'T00:00:00'); let sum = 0, known = 0;
@@ -1107,41 +1071,6 @@ function paceRecent(N) {
   }
   if (known >= 7) return sum / known;
   const days = (N.L.days || []); return days.length ? days.reduce((a, x) => a + (x.n || 0), 0) / days.length : 0;
-}
-function paceSec(N) {
-  const g = paceGoal(), f = PACE_AVG.f, perDeal = f[0] / f[4];
-  const total = g.n * perDeal, dayCnt = g.m * 30, needDay = Math.ceil(total / dayCnt * 10) / 10, needC = Math.ceil(needDay);
-  const my = paceRecent(N), myTotal = my * dayCnt, myDeals = myTotal / perDeal;
-  const t = new Date(todayJst().replace(/\//g, '-') + 'T00:00:00'), dl = new Date(t); dl.setMonth(t.getMonth() + g.m);
-  const dlS = dl.getFullYear() + '年' + (dl.getMonth() + 1) + '月' + dl.getDate() + '日';
-  const rec = Math.ceil(perDeal / 180), ok = my >= needC - 0.05, gap = Math.max(0, needC - my), gapS = gap >= 10 ? Math.ceil(gap) : gap.toFixed(1);
-  const mx = Math.max(needC, my, rec) * 1.12, w = v => Math.min(100, v / mx * 100).toFixed(1);
-  const bar = (cls, k, v, note) => '<div class="pc-row ' + cls + '"><div class="pc-k"><span>' + k + '</span><b>1日 ' + (Number.isInteger(v) ? v : v.toFixed(1)) + '<small>通</small></b></div><div class="pc-bar"><i style="width:' + w(v) + '%"></i></div>' + (note ? '<div class="pc-n">' + note + '</div>' : '') + '</div>';
-  const opt = (a, b, cur, u) => { let o = ''; for (let i = a; i <= b; i++) o += '<option value="' + i + '"' + (i === cur ? ' selected' : '') + '>' + i + u + '</option>'; return o; };
-  const lab = ['送信', '返信', 'アンケート', 'サンプル', '成約'];
-  const cell = (v, i) => '<td>' + (i === 4 ? (v >= 10 ? Math.round(v) : v.toFixed(1)) : fmtN(Math.round(v))) + '</td>';
-  // 自分の割合とみんなの平均（Matcha GO! の数で出せる段だけ：返信率・返信→サンプル決済・サンプル決済→成約）
-  const A = N.all, rr = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '—';
-  const stg = [['DM → 返信', A.r, A.s, f[1] / f[0]], ['返信 → サンプル', A.p, A.r, f[3] / f[1]], ['サンプル → 成約', A.o, A.p, f[4] / f[3]]];
-  return '<section class="me-sec mypace" id="paceSec"><h2><span class="ic">🏁</span>目標までの数字</h2><p class="sub">いつまでに成約を何件とりたいかを決めると、みんなの平均の割合から「必要なペース」を出して、今の自分とくらべます</p>' +
-    '<div class="pc-set"><label>いつまでに<select id="pcM">' + opt(1, 12, g.m, 'ヶ月後') + '</select></label><label>成約を<select id="pcN">' + opt(1, 10, g.n, '件') + '</select></label></div>' +
-    '<div class="pc-hero"><small>' + dlS + 'までに 成約' + g.n + '件 には</small><div>1日 <b>' + needC + '</b> 通</div><em>' + g.m + 'ヶ月で 約' + fmtN(Math.round(total)) + '通（休みの日も入れた平均。週5日送るなら1日' + Math.ceil(total / (g.m * 30 * 5 / 7)) + '通）</em></div>' +
-    bar('need', '目標に必要', needC, '') +
-    bar('me', 'あなた（直近4週）', my, ok ? '✓ 目標のペースに届いています' : '目標まで 1日あと <b>' + gapS + '</b>通') +
-    '<div class="pc-say' + (ok ? ' ok' : '') + '">' + (ok ? '✨ 今のペースのままで、' + dlS + 'までに成約 <b>' + myDeals.toFixed(1) + '件</b> に届く計算です。'
-      : '今のペースだと ' + dlS + 'までに成約 <b>' + myDeals.toFixed(1) + '件</b>。1日あと <b>' + gapS + '</b>通 ふやすと目標に届きます。') + '</div>' +
-    '<div class="pc-rec' + (my >= rec ? ' ok' : '') + '"><span class="tag">おすすめ</span><div><b>1日' + rec + '通以上</b><small>6ヶ月以内に成約1件に届くペース（みんなの平均の割合で計算）</small></div>' + (my >= rec ? '<em>✓ クリア</em>' : '') + '</div>' +
-    '<h3 class="pc-h">' + dlS + 'までの数字</h3><table class="pc-t"><tr><th></th>' + lab.map(x => '<th>' + x + '</th>').join('') + '</tr>' +
-    '<tr><td>目標に必要</td>' + f.map((v, i) => cell(total * v / f[0], i)).join('') + '</tr>' +
-    '<tr class="me"><td>今のペースだと</td>' + f.map((v, i) => cell(myTotal * v / f[0], i)).join('') + '</tr></table>' +
-    '<h3 class="pc-h">あなたの割合とみんなの平均</h3><div class="pc-stg">' + stg.map(x => '<div><span>' + x[0] + '</span><b>' + rr(x[1], x[2]) + '</b><small>平均 ' + (x[3] * 100).toFixed(1) + '%</small></div>').join('') + '</div>' +
-    '<p class="me-note">あなたのペース＝直近28日に送った数÷28（休みの日も入れた1日平均）。必要な数は、みんなの平均の割合（' + PACE_AVG.asof + '時点、送信' + fmtN(Math.round(perDeal)) + '通で成約1件）で計算した目安です。目標はこの端末に保存されます。</p></section>';
-}
-function paceBind(N) {
-  ['#pcM', '#pcN'].forEach(id => { const el = $(id); if (el) el.onchange = () => {
-    ls.set('cm_pace_goal', JSON.stringify({ m: +$('#pcM').value, n: +$('#pcN').value }));
-    const box = $('#paceSec'); if (box) { box.outerHTML = paceSec(N); paceBind(N); }
-  }; });
 }
 
 function renderMe() {
@@ -1196,9 +1125,6 @@ function renderMe() {
     '<div class="now-row">今月 送った<b>' + cu(N.mon.s) + '<span>通</span></b></div></div></div>' +
     (H ? '<div class="chips"><span class="chip">今月の返信<b>' + N.mon.r + '</b>件</span><span class="chip' + (N.mon.p ? ' hot' : '') + '">サンプル決済<b>' + N.mon.p + '</b>件</span><span class="chip' + (N.mon.o ? ' hot' : '') + '">成約<b>' + N.mon.o + '</b>件</span>' + (H.pend ? '<span class="chip hot">決済待ち<b>' + H.pend + '</b>件</span>' : '') + '</div>' : '') +
     '</section>';
-
-  // 目標までの数字（いつまでに・成約何件 → 必要なペースと今の自分）
-  if (!(CH && !CH.done)) h += paceSec(N);   // 同期グループの21日間チャレンジに挑戦中の人には出さない（菊地さん 12/8）
 
   // 成果の流れ（これまで）
   if (H) {
@@ -1287,7 +1213,6 @@ function renderMe() {
 
   h += '<p class="me-note">送信・返信・サンプル・成約は Customer List・サンプル申込フォーム・売上表、Discordはチアーズメイトの全部の部屋から、毎朝6時すぎに作り直しています' + (H && H.asof ? '（' + esc(H.asof) + ' 時点）' : '') + '。今日の送信は「送信済み」を押すとすぐ増えます。</p></div>';
   box.innerHTML = h;
-  paceBind(N);
   box.querySelectorAll('[data-gm]').forEach(b => b.onclick = () => { grpMode = b.dataset.gm; ls.set('cm_grp', grpMode); renderMe(); });
   animateMe(box);
   celebrate(N, lvI);
@@ -1325,6 +1250,34 @@ function celebrate(N, lvI) {
   else if (cur.lv > prev.lv) { burst(); toast(LEVELS[cur.lv][1] + ' レベルアップ！「' + LEVELS[cur.lv][2] + '」'); }
 }
 function loadMe() { renderMe(); }
+// ===== 4つ目のタブ「目標」（2026-12-08 菊地さん）：cm/pace.html を中に開く =====
+// MY PACE の「いつまでに何件達成する？」「売上を作るまでの期間は？」「収益シミュレーション」。本人の数字は # で渡す（名前は渡さない）。
+// 同期グループの21日間チャレンジに挑戦中の人にはタブを出さない（菊地さん 12/8）
+function goalTabOff() { if (typeof H === 'undefined' || !H) return false; const CH = syncCh(); return !!(CH && !CH.done); }
+function goalTabVis() {
+  const off = goalTabOff();
+  $$('[data-goaltab]').forEach(b => { b.hidden = off; });
+  document.documentElement.style.setProperty('--tabs', off ? 3 : 4);
+  if (off && !$('#v-goal').hidden) showTab('today');
+}
+// 送り始めてからの日数（H.days・H.m のいちばん古い送信から）
+function firstSendDays() {
+  if (!H) return null; let first = null;
+  Object.keys(H.days || {}).forEach(ym => Object.keys(H.days[ym] || {}).forEach(d => { if ((H.days[ym][d] || [0])[0] > 0) { const ds = ym + '-' + String(d).padStart(2, '0'); if (!first || ds < first) first = ds; } }));
+  Object.keys(H.m || {}).forEach(ym => { if ((H.m[ym] || {}).s > 0 && (!first || ym < first.slice(0, 7))) first = ym + '-15'; });
+  if (!first) return null;
+  return Math.max(1, Math.round((new Date(todayJst().replace(/\//g, '-') + 'T00:00:00') - new Date(first + 'T00:00:00')) / 864e5) + 1);
+}
+let goalSrc = '';
+function loadGoal() {
+  if (D && D.mp && !H) loadHist();
+  const q = [];
+  try { if (D) { const N = meNums(); q.push('pace=' + paceRecent(N).toFixed(1)); const dd = firstSendDays(); if (dd) q.push('days=' + dd); } } catch (e) { console.warn(e); }
+  const th = document.documentElement.getAttribute('data-theme'); if (th) q.push('theme=' + th);
+  const src = 'pace.html' + (q.length ? '#' + q.join('&') : '');
+  if (src !== goalSrc) { goalSrc = src; $('#goalFrame').src = src; }
+}
+addEventListener('message', e => { const f = $('#goalFrame'); if (f && e.source === f.contentWindow && e.data && e.data.mgPaceH) f.style.height = Math.ceil(e.data.mgPaceH) + 'px'; });
 
 // ---- お知らせ ----
 let toastT = 0;
@@ -1349,10 +1302,12 @@ function burst() {
 
 // ---- 画面の切り替え・読み込み ----
 function showTab(t) {
-  ['today', 'find', 'me'].forEach(k => { $('#v-' + k).hidden = k !== t; });
+  if (t === 'goal' && goalTabOff()) t = 'today';
+  ['today', 'find', 'me', 'goal'].forEach(k => { $('#v-' + k).hidden = k !== t; });
   $$('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   ls.set('cm_tab', t); window.scrollTo(0, 0);
   if (t === 'me') loadMe();
+  if (t === 'goal') loadGoal();
 }
 let loading = false, loadedAt = 0;
 async function load() {
@@ -1396,7 +1351,7 @@ $$('[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 $$('[data-reload]').forEach(b => b.onclick = () => load());
 $('#scrim').onclick = () => { closeSheet(); renderCards(); };
 bindCards(); bindFind();
-showTab(['today', 'find', 'me'].includes(ls.get('cm_tab', 'today')) ? ls.get('cm_tab', 'today') : 'today');
+showTab(['today', 'find', 'me', 'goal'].includes(ls.get('cm_tab', 'today')) ? ls.get('cm_tab', 'today') : 'today');
 if (!KEY && !DEMO) {
   $('#hTitle').textContent = '専用URLで開いてください';
   $('#cards').innerHTML = '<div class="empty"><b>専用URLで開いてください</b>運営から届いた「#k=…」付きのURLで開くと使えます。</div>';
