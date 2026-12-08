@@ -294,8 +294,9 @@ section:first-of-type{padding-top:12px}
 .kv .place{font:800 11.5px var(--f-en);letter-spacing:.22em;color:rgba(255,255,255,.9);display:flex;align-items:center;gap:8px;transition:opacity .5s}
 .kv .place::before{content:"";width:22px;height:1.5px;background:#FFD45A}
 .kv .place.fade{opacity:0}
-.kv .dots{display:flex;gap:6px}
-.kv .dots i{width:22px;height:3px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden;position:relative}
+@media (max-width:480px){.kv .place{letter-spacing:.12em;font-size:10.5px}}
+.kv .dots{display:flex;gap:4px;flex:none}
+.kv .dots i{width:10px;height:3px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden;position:relative}
 .kv .dots i.on::after{content:"";position:absolute;inset:0;background:#FFD45A;transform-origin:left;animation:kvbar 6s linear both}
 @keyframes kvbar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .kv .credit{position:absolute;right:12px;top:10px;z-index:4;font:600 10px var(--f-en);color:rgba(255,255,255,.6);text-decoration:none}
@@ -307,7 +308,7 @@ section:first-of-type{padding-top:12px}
 <!-- Matcha GO!（cm/index.html）の4つ目のタブ「目標」の中身。MY PACE（cheers-share matcha-my-pace）から、目標・売上までの期間・収益シミュレーションを持ってきたもの。
      本人の数字は親ページが URL の # で渡す（pace=直近4週の1日平均, days=送り始めてからの日数, theme）。名前は渡さない。 -->
 <header class="kv" aria-label="世界へ飛び立とう">
-  <div class="slides" aria-hidden="true"><div class="sl on" data-place="SANTORINI, GREECE" style="--img:url('https://images.unsplash.com/photo-1580502304784-8985b7eb7260?auto=format&fit=crop&w=1800&q=70');--pos:center 60%"></div><div class="sl" data-place="PARIS, FRANCE" style="--img:url('https://images.unsplash.com/photo-1784923521099-3c6400c3d349?auto=format&fit=crop&w=1800&q=70');--pos:center 55%"></div><div class="sl" data-place="LOFOTEN, NORWAY" style="--img:url('https://images.unsplash.com/photo-1663428520845-056989f8a664?auto=format&fit=crop&w=1800&q=70');--pos:center 55%"></div><div class="sl" data-place="TROPICAL BEACH" style="--img:url('https://images.unsplash.com/photo-1603477849227-705c424d1d80?auto=format&fit=crop&w=1800&q=70');--pos:center 50%"></div><div class="sl" data-place="EUROPEAN STREET" style="--img:url('https://images.unsplash.com/photo-1778949471142-d130d28e84a6?auto=format&fit=crop&w=1800&q=70');--pos:center 60%"></div><div class="sl" data-place="OIA, SANTORINI" style="--img:url('https://images.unsplash.com/photo-1571406252241-db0280bd36cd?auto=format&fit=crop&w=1800&q=70');--pos:center 50%"></div></div>
+  <div class="slides" aria-hidden="true"><div class="sl on" data-place="OIA, SANTORINI, GREECE" style="--img:url('kv/santorini.jpg');--pos:62% 60%"></div><div class="sl" data-place="PARIS, FRANCE" style="--img:url('kv/eiffel.jpg');--pos:70% 60%"></div><div class="sl" data-place="MALDIVES" style="--img:url('kv/maldives.jpg');--pos:center 50%"></div><div class="sl" data-place="VENICE, ITALY" style="--img:url('kv/venice.jpg');--pos:center 55%"></div><div class="sl" data-place="RUE DE RIVOLI, PARIS" style="--img:url('kv/couple-paris.jpg');--pos:center 45%"></div><div class="sl" data-place="POSITANO, AMALFI COAST, ITALY" style="--img:url('kv/amalfi.jpg');--pos:center 50%"></div><div class="sl" data-place="HAMNØY, LOFOTEN, NORWAY" style="--img:url('kv/lofoten.jpg');--pos:60% 45%"></div><div class="sl" data-place="HALLSTATT, AUSTRIA" style="--img:url('kv/hallstatt.jpg');--pos:center 55%"></div><div class="sl" data-place="LAKE LUGANO, SWITZERLAND" style="--img:url('kv/couple-lake.jpg');--pos:center 45%"></div><div class="sl" data-place="CAFÉ, PARIS, FRANCE" style="--img:url('kv/paris.jpg');--pos:center 55%"></div><div class="sl" data-place="CHARLES BRIDGE, PRAGUE" style="--img:url('kv/prague.jpg');--pos:center 55%"></div><div class="sl" data-place="TROPICAL BEACH" style="--img:url('kv/beach.jpg');--pos:center 60%"></div></div>
   <svg class="fly" viewBox="0 0 1000 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <symbol id="kvPlane" viewBox="-12 -12 24 24" overflow="visible"><path d="M10 0 L-2 -2.2 L-6 -9 L-8.4 -9 L-5.4 -2.2 L-9 -1.8 L-11 -4.4 L-12.4 -4.4 L-11.2 0 L-12.4 4.4 L-11 4.4 L-9 1.8 L-5.4 2.2 L-8.4 9 L-6 9 L-2 2.2 Z" fill="#fff"/></symbol>
     <path id="flyPath" class="trail" d="M-80 330 C 250 300, 560 190, 1080 20"/>
@@ -317,7 +318,7 @@ section:first-of-type{padding-top:12px}
     <p class="kv-eb"><span>MATCHA GO!</span> GOAL &amp; PACE</p>
     <h1>日本の抹茶を、<br><em>世界へ。</em></h1>
     <p class="kv-lead">目標を決めたら、あとは1日ずつ。<br>あなたのDMの先に、海外の取引先が待っています。</p>
-    <div class="kv-foot"><span class="place" id="kvPlace">SANTORINI, GREECE</span><span class="dots" id="kvDots"></span></div>
+    <div class="kv-foot"><span class="place" id="kvPlace">OIA, SANTORINI, GREECE</span><span class="dots" id="kvDots"></span></div>
   </div>
   <a class="credit" href="https://unsplash.com/?utm_source=matcha_go&amp;utm_medium=referral" target="_blank" rel="noopener">Photos: Unsplash</a>
 </header>
