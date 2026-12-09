@@ -348,7 +348,7 @@ h2, p { margin:0; }
     <div class="hd"><div><span class="e">Stock by rank</span><h2>ランク別の残りと、あと何日もつか</h2></div>
       <div class="r"><span><i style="background:var(--gold)"></i>足した</span><span><i style="background:var(--h2)"></i>配った</span><span>直近14日</span></div></div>
     <div class="stk" id="stk"><div class="fail">読み込み中…</div></div>
-    <p class="note">「残り」＝まだ配っていない人（送信済・担当つき・メモや送らない理由あり・配布中・共有顧客リストに載っている人を除く）。配布の仕組みと同じ数え方です。「1日に配る」は配布先の今の設定（毎朝その件数まで配る・12/7からはその8割を A、2割を B・C）、「実績」は直近7日に初めて配った人数の平均、「1日に足す」は直近7日（昨日まで）にリストへ追加された数の平均です。</p>
+    <p class="note">「残り」＝まだ配っていない人（送信済・担当つき・メモや送らない理由あり・配布中・共有顧客リストに載っている人を除く）。配布の仕組みと同じ数え方です。「1日に配る」は配布先の今の設定（毎朝その件数まで配る・12/10からはその7割を A、2割を B、1割を C）、「実績」は直近7日に初めて配った人数の平均、「1日に足す」は直近7日（昨日まで）にリストへ追加された数の平均です。</p>
   </section>
 
   <section class="card s12">
@@ -472,7 +472,7 @@ h2, p { margin:0; }
   var PLAN = { daily: 3, sunday: 32, cap: 250, row: 0.055, a: 0.2, reply: 0.022 };   // これから：毎日23:43 $3・日曜21:13 $32・月$250、1件$0.055・A1件$0.2、返信率（実績が少ないとき）2.2%
   var PER_PERSON_MAX = 50;                       // 1人1日の上限（2026-12-06〜。段階 20→30→40→50）
   var BASE_PER = 20;                             // 段階のいちばん下（C列が空のときの件数）
-  var BC_RATE = 0.2;                             // 2026-12-07 の朝から：配る件数の2割を B・C（四捨五入。50件なら10件）。配布GAS 増量.gs BOOST.BC_RATE と同じ
+  var BC_RATE = 0.3;                             // 2026-12-10 の朝から：配る件数の3割を B・C（B 2割・C 1割。50件なら15件）。12/7〜12/9は0.2。配布GAS 増量.gs BOOST.BC_RATE と同じ
   function bcOf(per) { return Math.round(per * BC_RATE); }
   var CHANGES = [];                              // 配り方を変えた日（changes.json）
   var PHASES = [
@@ -590,7 +590,7 @@ h2, p { margin:0; }
       if (r.ph === 'apify' && r.add > USE_UNTIL) x.after++;
     });
     // 配る人数（配布先：A 名前, B 配る, C 1日の件数）
-    // 配布GAS（増量.gs）と同じ：1日の件数 = C列と P列「段階」の大きいほう、その2割（四捨五入）は B・C から
+    // 配布GAS（増量.gs）と同じ：1日の件数 = C列と P列「段階」の大きいほう、その3割（四捨五入）は B・C から（12/10〜。B 2割・C 1割）
     var people = 0, setNow = 0, setBC = 0, tiers = {};
     dst.slice(1).forEach(function (r) {
       if (!String(r[0] || '').trim() || !ok(r[1])) return;
@@ -799,7 +799,7 @@ h2, p { margin:0; }
         ro('全員が上限 ' + PER_PERSON_MAX + '件で、ぜんぶがなくなるのは', dMAll, '1日 ' + fmt(mx.all) + '件配って ' + fmt(pp.all) + '件足す') : '');
     $('aheadNote').innerHTML = 'Apify は Scale プラン（月 $' + PREPAID.plan + '、同じ額の使用枠つき）。使用枠を超えた分だけ追加で払うので、月の支払いは $' + PREPAID.plan + '〜$' + PLAN.cap + '。' +
       '毎回 Apify の請求期間（12日〜翌11日）の使用額を見て、$' + PLAN.cap + ' を超えそうなら止めます。' + (PREPAID.used ? 'いまの請求期間（' + md(PREPAID.from) + '〜' + md(PREPAID.until) + '）の使用額は ' + usd(PREPAID.used) + ' / 上限 $' + PLAN.cap + '、前払いの残り ' + usd(PREPAID.left) + '。' : PREPAID.until.slice(5).replace('-', '/') + 'までは前払いの残り（' + usd(PREPAID.left) + '）の中に収まる見込みです。') +
-      '1日の配布は 20→30→40→50件の段階で、1人 ' + PER_PERSON_MAX + '件が上限（12/6〜）。12/7 の朝からは配る件数の 8割を A、2割を B・C から（50件なら B・C 10件）' + (S.people ? '。いま配っている ' + S.people + '人（' + tiersTxt() + '）の設定の合計は 1日 ' + fmt(S.setNow) + '件、うち B・C ' + fmt(S.setBC) + '件' : '') + '。';
+      '1日の配布は 20→30→40→50件の段階で、1人 ' + PER_PERSON_MAX + '件が上限（12/6〜）。12/10 の朝からは配る件数の 7割を A、2割を B、1割を C から（50件なら B 10件・C 5件）' + (S.people ? '。いま配っている ' + S.people + '人（' + tiersTxt() + '）の設定の合計は 1日 ' + fmt(S.setNow) + '件、うち B・C ' + fmt(S.setBC) + '件' : '') + '。';
   }
 
   function spark(series, g) {
@@ -953,8 +953,8 @@ h2, p { margin:0; }
     $('byRank').innerHTML = cards([{ k: 'A', b: 'A', name: 'Aリスト' }, { k: 'B', b: 'B', name: 'Bリスト' }, { k: 'C', b: 'C', name: 'Cリスト' }, { k: '', b: '外', name: 'リスト外', sub: '自分で探した人など' }], agg(rows, function (r) { return r.g; }));
     // 文章別
     var ta = agg(rows, function (r) { return r.t; });
-    // E・F は 2026-12-10 追加。送った記録があるときだけ並べる
-    var tks = ['A', 'B', 'C', 'D', 'E', 'F'].filter(function (k) { return k < 'E' || (ta[k] && ta[k].sent); });
+    // 2026-12-10 菊地さん：旅キャリGoの文章（TPL_NAME）を全部並べる（まだ送っていない文章も 0 で出す）
+    var tks = Object.keys(TPL_NAME).sort();
     var tg = tks.map(function (k) { return { k: k, b: k, name: '文章 ' + k, sub: TPL_NAME[k] }; });
     if (ta[''] && ta[''].sent) tg.push({ k: '', b: '?', name: '文章の記入なし', sub: '' });
     $('byTpl').innerHTML = cards(tg, ta);
@@ -1030,7 +1030,8 @@ h2, p { margin:0; }
       ['配った', function (i, g) { var n = g === 'T' ? dT[i] : D[i][g]; return [fmt(n), '1日 ' + (n / perDay[i]).toFixed(1) + (g !== 'T' && dT[i] ? '・' + Math.round(n / dT[i] * 100) + '%' : '')]; }, function (i, g) { return g === 'T' ? dT[i] / perDay[i] : (dT[i] ? D[i][g] / dT[i] : NaN); }, function (g) { return g !== 'T'; }],   // 差：ランクは割合（pt）、合計は1日あたりの件数
       ['送信', function (i, g) { return [fmt(X[i][g].sent), '']; }, null],
       ['返信率', function (i, g) { var x = X[i][g]; return [pct(x.rep, x.sent), x.rep + '件']; }, function (i, g) { return rate(X[i][g].rep, X[i][g].sent); }, true],
-      ['面談（日程確定）', function (i, g) { var x = X[i][g]; return [x.book + '件', pct(x.book, x.sent) + '（送信から）']; }, function (i, g) { return rate(X[i][g].book, X[i][g].sent); }, true],
+      ['アポ（日程確定）', function (i, g) { var x = X[i][g]; return [x.book + '件', pct(x.book, x.sent) + '（送信から）']; }, function (i, g) { return rate(X[i][g].book, X[i][g].sent); }, true],
+      ['面談（一次面談の実施）', function (i, g) { var x = X[i][g]; return [x.n1 + '件', pct(x.n1, x.sent) + '（送信から）']; }, function (i, g) { return rate(X[i][g].n1, X[i][g].sent); }, true],
       ['成約', function (i, g) { var x = X[i][g]; return [x.won + '件', x.sent ? pct(x.won, x.sent) : '']; }, null]
     ];
     var th = '<thead><tr><th></th>' + cols.map(function (c) { return '<th class="grp" colspan="3">' + c[0] + '</th>'; }).join('') + '</tr><tr><th></th>' +
@@ -1078,7 +1079,7 @@ h2, p { margin:0; }
     var line = pts.length > 1 ? '<polyline points="' + pts.map(function (p) { return p.join(','); }).join(' ') + '" fill="none" stroke="var(--bad)" stroke-width="2"/>' : '';
     var dots = pts.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.2" fill="var(--bad)"/>'; }).join('');
     var fi = ser.findIndex(function (s) { return s.d === from; });
-    var mark = fi >= 0 ? '<line class="chg-line" x1="' + (padL + fi * bw) + '" x2="' + (padL + fi * bw) + '" y1="' + (padT - 6) + '" y2="' + (padT + ih) + '"/><text x="' + (padL + fi * bw + 4) + '" y="' + (padT + 2) + '" style="fill:var(--gold-ink);font-weight:800">ここから 8:2</text>' : '';
+    var mark = fi >= 0 ? '<line class="chg-line" x1="' + (padL + fi * bw) + '" x2="' + (padL + fi * bw) + '" y1="' + (padT - 6) + '" y2="' + (padT + ih) + '"/><text x="' + (padL + fi * bw + 4) + '" y="' + (padT + 2) + '" style="fill:var(--gold-ink);font-weight:800">ここから ' + esc((CHANGES[CHANGES.length - 1] || {}).mark || '') + '</text>' : '';
     box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" height="' + H + '" role="img" aria-label="配った割合と返信率の毎日の変化">' + g + bars + line + dots + mark + '</svg><div class="tip" hidden></div>';
     var tip = box.querySelector('.tip');
     box.querySelector('svg').addEventListener('mousemove', function (e) {
