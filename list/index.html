@@ -257,6 +257,15 @@ h2, p { margin:0; }
 .ph dd { margin:0; text-align:right; font:800 13.5px var(--num); color:var(--ink); }
 .ph dd small { font:500 11px var(--jp); color:var(--muted); margin-left:3px; }
 .ph dd.hl { color:var(--gold-ink); }
+/* cost: all (Apify + ココナラ) */
+.call { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); gap:22px; align-items:center; padding:18px 20px; border-radius:18px; background:linear-gradient(180deg,var(--gold-soft),var(--surface)); border:1px solid var(--gold); }
+@media (max-width:860px) { .call { grid-template-columns:minmax(0,1fr); } }
+.call .v b { color:var(--gold-ink); }
+.cper { display:grid; grid-template-columns:auto repeat(2,minmax(0,1fr)); gap:6px 14px; font-size:12.5px; align-items:baseline; }
+.cper .h { font-weight:800; color:var(--muted); text-align:right; }
+.cper dt { color:var(--muted); }
+.cper dd { margin:0; text-align:right; font:800 14px var(--num); color:var(--ink); }
+.cper dd.g { color:var(--gold-ink); font-size:16px; }
 /* cost: ahead */
 .rules { display:flex; flex-wrap:wrap; gap:10px; }
 .rule { display:inline-flex; align-items:center; gap:10px; padding:8px 16px 8px 8px; border-radius:99px; background:var(--bg); border:1px solid var(--line); font-size:13.5px; font-weight:700; }
@@ -363,6 +372,12 @@ h2, p { margin:0; }
         <div class="sub" id="cTotSub"></div></div>
       <div class="cbar"><div class="bar" id="cBar"></div><div class="lg" id="cLg"></div></div>
     </div>
+    <div class="call" id="cAll" hidden>
+      <div class="ctot"><span class="lb">ココナラ（アカウントのフォロワー追加）も入れた経費の合計</span>
+        <div class="v"><b id="cAllTot">—</b></div>
+        <div class="sub" id="cAllSub"></div></div>
+      <dl class="cper" id="cAllPer"></dl>
+    </div>
     <div class="tl" id="costTl"><div class="fail">読み込み中…</div></div>
     <p class="note" id="costNote"></p>
   </section>
@@ -442,6 +457,7 @@ h2, p { margin:0; }
   var PREPAID = { left: 129.63, until: '2026-12-11', next: '2026-12-12', plan: 199, used: 0, from: '' };
   var UNIT_ROW = 69.37 / 1352;                   // 11/26 の実績：1行あたり（推定用）
   var COST_UPDATED = '';
+  var COCONALA = [];                             // ../cost/data.json の coconala（費用ページと同じ。毎日自動で注文を足している）
   // ↑は予備。ふだんは同じフォルダの apify.json（毎日自動で Apify コンソールから書き換え）を読んで上書きする
   function applyApify(j) {
     if (!j || !j.use || !j.invoices) return;
@@ -729,11 +745,31 @@ h2, p { margin:0; }
         '<dt>返信1件あたり</dt><dd class="' + (p.k === bestK ? 'hl' : '') + '">' + (c.all > 0 ? (x.rep ? yen(c.all / x.rep) : 'まだ返信なし') : '¥0') + '</dd></dl>' +
       '</div>';
     }).join('');
+    drawCostAll(pn, paid);
     $('costNote').innerHTML = '金額は Apify の請求書（' + INVOICES.map(function (x) { return x[0].slice(5).replace('-', '/') + ' ' + usd(x[1]); }).join('・') + '）と日別の使用額から。' +
       '9/1〜10/11 の分は Apify の有料プランを始める前で、費用の記録が見つからないため ¥0 と推定しています。返信者のフォロー一覧（11/9〜）はブラウザで取っているので Apify の費用はかかっていません。' +
       USE_UNTIL.slice(5).replace('-', '/') + 'より後に Apify で足した行は、11/26 の実績（1行 ' + usd(UNIT_ROW, 3) + '）で推定しています。' +
+      'ココナラ（DM用アカウントのフォロワー追加）は購入額（オプション・手数料込み、運営キャンセル分は除く）を費用ページと同じデータから足しています。1件あたりは、上の4つの時期の合計件数で割ったものです。' +
       (COST_UPDATED ? '使用額は毎日自動で Apify から読み直しています（最終 ' + COST_UPDATED.slice(5).replace('-', '/') + '）。' : '') +
       '「送信 → 返信」は共有顧客リストに載った人を、どの時期に足したリストの人かで分けたもの（全期間）。10月にまとめて取ったリストは安い代わりに返信率が低く、返信1件あたりで比べると差がはっきり出ます。';
+  }
+
+  function drawCostAll(pn, paid) {
+    var box = $('cAll');
+    if (!COCONALA.length) { box.hidden = true; return; }
+    var cy = 0, cm = {}; COCONALA.forEach(function (x) { cy += x.yen; var k = +x.date.slice(5, 7); cm[k] = (cm[k] || 0) + x.yen; });
+    var ay = paid * FX, all = ay + cy, n = 0, A = 0, rep = 0;
+    PHASES.forEach(function (p) { var x = S.ph[p.k]; n += x.n; A += x.A; rep += x.rep; });
+    function j(v) { return '¥' + Math.round(v).toLocaleString(); }
+    function per(v, d) { return d ? j(v / d) : '—'; }
+    box.hidden = false;
+    $('cAllTot').textContent = j(all);
+    $('cAllSub').innerHTML = 'Apify（リスト作成） <b>' + j(ay) + '</b> ＋ ココナラ <b>' + j(cy) + '</b>（' + COCONALA.length + '件：' +
+      Object.keys(cm).sort(function (a, b) { return a - b; }).map(function (k) { return k + '月 ' + j(cm[k]); }).join('・') + '）';
+    $('cAllPer').innerHTML = '<span></span><span class="h">Apifyだけ</span><span class="h">ココナラ込み</span>' +
+      [['1件あたり（' + fmt(n) + '件）', n], ['A 1件あたり（' + fmt(A) + '件）', A], ['返信1件あたり（' + fmt(rep) + '件）', rep]].map(function (r) {
+        return '<dt>' + r[0] + '</dt><dd>' + per(ay, r[1]) + '</dd><dd class="g">' + per(all, r[1]) + '</dd>';
+      }).join('');
   }
 
   function drawAhead() {
@@ -1074,8 +1110,10 @@ h2, p { margin:0; }
       srcTab('リスト（B・C）'),
       txt(url(SRC, '配布先', 'select A,B,C,P')).catch(function () { return txt(url(SRC, '配布先', 'select A,B,C')); }).catch(function () { return ''; }),
       fetch('apify.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return null; }),
-      fetch('changes.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return null; })
+      fetch('changes.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return null; }),
+      fetch('../cost/data.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return null; })
     ]).then(function (a) {
+      if (a[7] && a[7].coconala) COCONALA = a[7].coconala;
       applyApify(a[5]);
       if (a[6] && a[6].changes && a[6].changes.length) CHANGES = a[6].changes;
       build(a);
