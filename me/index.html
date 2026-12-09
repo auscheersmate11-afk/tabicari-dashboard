@@ -303,6 +303,7 @@ td.z .c { color: var(--muted); font-weight: 500; }
 .mtag { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; font: 700 14px var(--font-num); margin-right: 8px; }
 .mtag.A { background: #ffcfc9; color: #b10202; } .mtag.B { background: #d4edbc; color: #11734b; }
 .mtag.C { background: #bfe1f6; color: #0a53a8; } .mtag.D { background: #e6cff2; color: #5a3286; }
+.mtag.E { background: #ffe5a0; color: #7a5200; } .mtag.F { background: #c6efe6; color: #0b5e52; }
 .mtag.X { background: var(--line); color: var(--muted); }
 .sbar { display: inline-block; width: 80px; height: 6px; border-radius: 999px; background: var(--bg); vertical-align: middle; margin-right: 8px; overflow: hidden; }
 .sbar span { display: block; height: 100%; background: var(--sky); border-radius: 999px; }
@@ -439,7 +440,7 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
       <span class="scope" id="msgScope"></span>
     </div>
     <div class="card">
-      <div class="sub">どのメッセージ（A〜D）で何通送り、返信が来たか。</div>
+      <div class="sub">どのメッセージ（A〜F）で何通送り、返信が来たか。</div>
       <div class="tbl-wrap"><table id="msgTbl"></table></div>
     </div>
   </section>
@@ -640,7 +641,7 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
     $('kvReply').textContent = fmt(c.reply);
     $('kvSub').innerHTML = c.sent
       ? '返信率 <b>' + pct(c.reply, c.sent) + '</b>　面談希望 <b>' + fmt(c.cl) + '</b>件　一次面談 <b>' + fmt(c.first) + '</b>件　成約 <b>' + fmt(c.deal) + '</b>件'
-      : (S.period === 'all' ? 'まだ送信の記録がありません。送ったらリストの「メッセージ」をA〜Dにすると、ここに出ます。' : 'この期間の送信はまだありません');
+      : (S.period === 'all' ? 'まだ送信の記録がありません。送ったらリストの「メッセージ」をA〜Fにすると、ここに出ます。' : 'この期間の送信はまだありません');
     $('route').innerHTML = STAGES.map(function (s, i) {
       var v = c[s.key], prev = i ? c[STAGES[i - 1].key] : null;
       var rate = i ? pct(v, prev, 0) : '';
@@ -905,8 +906,8 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
   function renderMsg(rows) {
     $('msgScope').textContent = periodLabel();
     var by = {};
-    rows.forEach(function (r) { var k = /^[A-D]$/i.test(r.msg) ? r.msg.toUpperCase() : 'その他'; (by[k] || (by[k] = [])).push(r); });
-    var keys = ['A', 'B', 'C', 'D', 'その他'].filter(function (k) { return by[k]; });
+    rows.forEach(function (r) { var k = /^[A-F]$/i.test(r.msg) ? r.msg.toUpperCase() : 'その他'; (by[k] || (by[k] = [])).push(r); });
+    var keys = ['A', 'B', 'C', 'D', 'E', 'F', 'その他'].filter(function (k) { return by[k]; });
     if (!keys.length) { $('msgTbl').innerHTML = '<tbody><tr><td class="z" style="text-align:center;color:var(--muted);padding:22px">この期間の送信はまだありません</td></tr></tbody>'; return; }
     var max = Math.max.apply(null, keys.map(function (k) { return by[k].length; }));
     var html = '<thead><tr><th>メッセージ</th><th>送信</th><th>返信</th><th>返信率</th><th>面談希望</th></tr></thead><tbody>';
