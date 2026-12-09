@@ -154,6 +154,7 @@ main { padding: 14px 16px calc(96px + env(safe-area-inset-bottom)); max-width: 1
 .msgline button { border: 0; background: none; color: var(--sky); text-decoration: underline; text-underline-offset: 3px; font-size: 12.5px; padding: 6px 0; cursor: pointer; white-space: nowrap; }
 .msgline b { color: var(--ink); }
 .cpick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.cpick.six { grid-template-columns: repeat(3, 1fr); }
 .cpick button { border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 6px 4px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 48px; }
 .cpick button b { font: 900 16px/1.1 var(--num); }
 .cpick button span { font-size: 10px; line-height: 1.25; color: var(--muted); text-align: center; }
@@ -205,7 +206,7 @@ main { padding: 14px 16px calc(96px + env(safe-area-inset-bottom)); max-width: 1
 #manualBox .x { float: right; border: 0; background: none; color: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; padding: 0 0 0 8px; }
 .wait { font-size: 13px; color: var(--muted); text-align: center; }
 
-/* ---- 文章（A〜D）の選び方 ---- */
+/* ---- 文章（A〜F）の選び方 ---- */
 .seg-pick { display: flex; gap: 6px; flex-wrap: wrap; }
 .seg-pick button { border: 1.5px solid var(--line); background: var(--surface); border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
 .seg-pick button b { font-family: var(--num); margin-right: 4px; }
@@ -393,6 +394,9 @@ const errMsg = j => ERR[j && j.error] || ERR.server;
 // ---- 文章 ----
 function nameOf(c) { return ls.get('tg_name_' + c.id, '') || c.dmName || shortName(c.disp) || c.user; }
 function shortName(s) { s = String(s || '').replace(/[\u{1F300}-\u{1FAFF}☀-➿️]/gu, '').split(/[|｜/／@＠・,，、\s（(]/).filter(Boolean)[0] || ''; return s.length <= 12 ? s : ''; }
+// 2026-12-10 菊地さん：E「国内旅行好き向け」F「海外在住・駐在向け」を追加。並ぶ文章はサーバー（tg_api.gs TG_TPL）にあるものだけ
+const TPL_ALL = ['A', 'B', 'C', 'D', 'E', 'F'];
+function tplKeys() { return TPL_ALL.filter(k => D && D.tpl && D.tpl[k]); }
 function letterOf(c) { const v = ls.get('tg_msg_' + c.id, '') || ls.get('tg_defmsg', DEF_MSG); return D && D.tpl[v] ? v : DEF_MSG; }
 function buildText(letter, name) { return (D.tpl[letter] || D.tpl.A).split('〇〇').join(name); }
 function previewHtml(letter, name) { return esc(D.tpl[letter] || D.tpl.A).split('〇〇').join('<mark>' + esc(name) + '</mark>'); }
@@ -454,7 +458,7 @@ function cardHtml(c) {
     acts = '<div class="row2"><button class="btn yes" data-act="sent">✓ 送信済み</button><button class="btn no" data-act="skip">あえて送らない</button></div>';
   } else {
     // 2026-12-06 菊地さん：送る文章を A〜D からカードの上で選べるように（選んだ文章は端末に覚える・「文章を見る」で本文を表示）
-    acts = '<div class="cpick" role="group" aria-label="送る文章">' + ['A', 'B', 'C', 'D'].map(k => '<button type="button" data-act="pick" data-l="' + k + '" aria-pressed="' + (k === L) + '"' + bestCls(k) + '>' + (isBest(k) ? '<span class="crown">面談獲得No.1</span>' : '') + '<b>' + k + '</b><span>' + esc(D.tplName[k]) + '</span>' + rateTag(k) + '</button>').join('') + '</div>' +
+    acts = '<div class="cpick' + (tplKeys().length > 4 ? ' six' : '') + '" role="group" aria-label="送る文章">' + tplKeys().map(k => '<button type="button" data-act="pick" data-l="' + k + '" aria-pressed="' + (k === L) + '"' + bestCls(k) + '>' + (isBest(k) ? '<span class="crown">面談獲得No.1</span>' : '') + '<b>' + k + '</b><span>' + esc(D.tplName[k]) + '</span>' + rateTag(k) + '</button>').join('') + '</div>' +
       '<div class="msgline"><span>文章 <b>' + L + '</b>・宛名 <b>' + esc(name) + '様</b></span><button data-act="tpl">文章を見る・宛名を直す</button></div>' +
       '<a class="btn go' + (full ? ' off' : '') + '" data-act="go" href="' + dmUrl(c.user) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>文章' + L + 'をコピーしてInstagramを開く</a>' +
       '<div class="note y" data-after hidden>コピーしました。Instagramで<b>長押し→ペースト</b>して送信 → 続けて<b>紹介動画（2通目）</b>も送ったら、ここに戻って「送信済み」を押してね。<a href="' + esc(D.video) + '" target="_blank" rel="noopener">紹介動画</a></div>' +
@@ -565,7 +569,7 @@ function doSkip(c, el, reason) {
 function openSheet(html) { const s = $('#sheet'); s.innerHTML = '<div class="grab"></div>' + html; $('#scrim').classList.add('on'); s.classList.add('on'); return s; }
 function closeSheet() { $('#scrim').classList.remove('on'); $('#sheet').classList.remove('on'); }
 
-function tplPicker(L) { return '<div class="seg-pick">' + ['A', 'B', 'C', 'D'].map(k => '<button type="button" data-l="' + k + '" aria-pressed="' + (k === L) + '"' + bestCls(k) + '><b>' + k + '</b>' + (isBest(k) ? '👑' : '') + esc(D.tplName[k]) + rateTag(k) + '</button>').join('') + '</div>' + rateNote(); }
+function tplPicker(L) { return '<div class="seg-pick">' + tplKeys().map(k => '<button type="button" data-l="' + k + '" aria-pressed="' + (k === L) + '"' + bestCls(k) + '><b>' + k + '</b>' + (isBest(k) ? '👑' : '') + esc(D.tplName[k]) + rateTag(k) + '</button>').join('') + '</div>' + rateNote(); }
 
 // ---- 文章ごとの面談獲得率（2026-12-06 菊地さん「一番いいものに色をつけて」→「面談獲得率がいいかな」。日程確定◯の割合）----
 // 共有顧客リストの 日付・メッセージ・返信 を直接読む（運営ハブ「リスト」と同じ読み方）。直近30日・チーム全員の分。6時間は端末に置く
@@ -584,7 +588,7 @@ async function loadRates() {
       const r = await fetch(SHARED_CSV + '&_=' + Date.now(), { credentials: 'omit', cache: 'no-store' }); if (!r.ok) return;
       const t = await r.text(); if (/^\s*[<{]/.test(t)) return;
       const p = new Date(Date.now() + 9 * 3600e3 - (RATE_DAYS - 1) * 864e5), from = p.getUTCFullYear() + '/' + String(p.getUTCMonth() + 1).padStart(2, '0') + '/' + String(p.getUTCDate()).padStart(2, '0');
-      const by = { A: { n: 0, r: 0 }, B: { n: 0, r: 0 }, C: { n: 0, r: 0 }, D: { n: 0, r: 0 } };
+      const by = {}; TPL_ALL.forEach(k => by[k] = { n: 0, r: 0 });
       t.split(/\r?\n/).slice(1).forEach(line => {
         const m = line.match(/^"([^"]*)","([^"]*)","([^"]*)"/); if (!m) return;
         const d = m[1].replace(/-/g, '/').replace(/\/(\d)(?=\/|$)/g, '/0$1'), k = m[2].trim().toUpperCase();
@@ -948,7 +952,7 @@ function demoApi(action, body) {
       { id: 'd2', user: 'mai_worldwalk', disp: 'まい｜30ヶ国ひとり旅', dmName: 'まい', places: ['ポルトガル', 'モロッコ'], why: '「30ヶ国」と訪問国数を書いている', left: 1, warn: '' },
       { id: 'd3', user: 'yuto_backpack', disp: 'ゆうと｜バックパッカー', dmName: 'ゆうと', places: ['ベトナム', 'ラオス'], why: '海外の地名がプロフィールに3つ', left: 0, warn: '' },
       { id: 'd4', user: 'nana_cafe_abroad', disp: 'なな｜海外カフェ巡り', dmName: 'なな', places: ['メルボルン'], why: '海外の投稿が直近12件中9件', left: 2, warn: 'others' }],
-    tpl: { A: T, B: T.replace('はじめまして！', 'はじめまして。'), C: T + '✈️', D: '突然のDM失礼いたします。\n\n' + T }, tplName: { A: 'あなたが必要', B: '経験を仕事に', C: '経験を仕事に（絵文字）', D: '旅行を海外出張に' },
+    tpl: { A: T, B: T.replace('はじめまして！', 'はじめまして。'), C: T + '✈️', D: '突然のDM失礼いたします。\n\n' + T, E: T.replace('海外を心から', '旅先でさまざまな体験を'), F: T.replace('旅キャリ運営', '日本と世界をつなぐ旅キャリ') }, tplName: { A: 'あなたが必要', B: '経験を仕事に', C: '経験を仕事に（絵文字）', D: '旅行を海外出張に', E: '国内旅行好き向け', F: '海外在住・駐在向け' },
     reasons: ['鍵アカウント（非公開）', 'アカウントが見つからない', '旅・海外の人ではない', 'お店・会社・講師のアカウント', 'DM・勧誘お断りと書いてある', 'その他'],
     video: '#', mePage: '../me/?p=demo', sheet: '',
     manual: params.has('manual') ? { n: 3, dup: 1, u: ['tabi_sample1', 'tabi_sample2', 'tabi_sample3'] } : null });

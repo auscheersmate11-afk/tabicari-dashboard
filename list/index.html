@@ -425,7 +425,7 @@ h2, p { margin:0; }
   'use strict';
   var SRC = '1NEBlZAyrmNFHxlt067h4TgsPZKeJZl3HnbeJxF0N6OA';   // 旅キャリ 抽出リスト
   var SHARED = '1UeSu6tEnX1OwPfV_G6rxD4dIX42_jW8EEXveBNb7kH4'; // 共有顧客リスト(旅キャリ)
-  var TPL_NAME = { A: 'あなたが必要', B: '経験を仕事に', C: '経験を仕事に（絵文字）', D: '旅行を海外出張に' };  // 旅キャリGo（tg_api）と同じ
+  var TPL_NAME = { A: 'あなたが必要', B: '経験を仕事に', C: '経験を仕事に（絵文字）', D: '旅行を海外出張に', E: '国内旅行好き向け', F: '海外在住・駐在向け' };  // 旅キャリGo（tg_api）と同じ
   var REFRESH_MIN = 5;
 
   // ---------- 費用（Apify の請求書・使用額。2026-11-27 時点で Apify コンソールの Billing から転記） ----------
@@ -610,11 +610,11 @@ h2, p { margin:0; }
     cust.slice(1).forEach(function (r) {
       var m = String(r[c.m] || '').trim(); if (!m || m.charAt(0) === '未') return;
       var k1 = uKey(r[c.u]), k2 = uKey(r[c.url]); if (!k1 && !k2) return;
-      var tp = m.toUpperCase().replace(/[Ａ-Ｄ]/g, function (x) { return String.fromCharCode(x.charCodeAt(0) - 0xFEE0); });
+      var tp = m.toUpperCase().replace(/[Ａ-Ｆ]/g, function (x) { return String.fromCharCode(x.charCodeAt(0) - 0xFEE0); });
       var pk = phU[k1] || phU[k2];
       if (pk) { var px = S.ph[pk]; px.sent++; if (ok(r[c.rep])) px.rep++; if (ok(r[c.book])) px.book++; }
       var sd = normDate(r[c.d]), dd = distDateOf(ledDates[k1] || ledDates[k2], sd);
-      out.push({ d: sd, dd: dd, g: rank[k1] || rank[k2] || '', t: /^[ABCD]$/.test(tp) ? tp : '', rep: ok(r[c.rep]), book: ok(r[c.book]), n1: ok(r[c.n1]), n2: ok(r[c.n2]), won: ok(r[c.won]) });
+      out.push({ d: sd, dd: dd, g: rank[k1] || rank[k2] || '', t: /^[A-F]$/.test(tp) ? tp : '', rep: ok(r[c.rep]), book: ok(r[c.book]), n1: ok(r[c.n1]), n2: ok(r[c.n2]), won: ok(r[c.won]) });
     });
     R = out;
     S.ledDay = ledDay;
@@ -916,12 +916,14 @@ h2, p { margin:0; }
     // ランク別
     $('byRank').innerHTML = cards([{ k: 'A', b: 'A', name: 'Aリスト' }, { k: 'B', b: 'B', name: 'Bリスト' }, { k: 'C', b: 'C', name: 'Cリスト' }, { k: '', b: '外', name: 'リスト外', sub: '自分で探した人など' }], agg(rows, function (r) { return r.g; }));
     // 文章別
-    var tg = ['A', 'B', 'C', 'D'].map(function (k) { return { k: k, b: k, name: '文章 ' + k, sub: TPL_NAME[k] }; });
     var ta = agg(rows, function (r) { return r.t; });
+    // E・F は 2026-12-10 追加。送った記録があるときだけ並べる
+    var tks = ['A', 'B', 'C', 'D', 'E', 'F'].filter(function (k) { return k < 'E' || (ta[k] && ta[k].sent); });
+    var tg = tks.map(function (k) { return { k: k, b: k, name: '文章 ' + k, sub: TPL_NAME[k] }; });
     if (ta[''] && ta[''].sent) tg.push({ k: '', b: '?', name: '文章の記入なし', sub: '' });
     $('byTpl').innerHTML = cards(tg, ta);
     // ランク × 文章
-    var gs = [['A', 'Aリスト'], ['B', 'Bリスト'], ['C', 'Cリスト'], ['', 'リスト外']], ts = ['A', 'B', 'C', 'D'];
+    var gs = [['A', 'Aリスト'], ['B', 'Bリスト'], ['C', 'Cリスト'], ['', 'リスト外']], ts = tks;
     var m = agg(rows, function (r) { return r.g + '|' + r.t; }), maxR = 0;
     gs.forEach(function (g) { ts.forEach(function (t) { var x = m[g[0] + '|' + t]; if (x && x.sent >= 30) maxR = Math.max(maxR, x.rep / x.sent); }); });
     $('mx').innerHTML = '<table><thead><tr><th></th>' + ts.map(function (t) { return '<th>文章 ' + t + '<br><span style="font-weight:500">' + esc(TPL_NAME[t]) + '</span></th>'; }).join('') + '</tr></thead><tbody>' +
