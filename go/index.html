@@ -638,20 +638,30 @@ function parseUser(q) {
   const u = (m ? m[1] : s.replace(/^\s*@/, '').split(/[\s?#/]/)[0]).toLowerCase().replace(/\.$/, '');
   return /^(p|reel|reels|stories|explore|direct|accounts)$/.test(u) ? '' : u;
 }
-let findSeq = 0, findSlow = 0;
+let findSeq = 0, findSlow = 0, findBusy = { q: '', t: 0 };
+const findMemo = new Map(), FIND_MEMO_MS = 2 * 60 * 1000;
 function bindFind() {
   const run = async () => {
     const q = parseUser($('#q').value); if (!q) { $('#q').focus(); return; }
     $('#q').value = q;
-    const seq = ++findSeq, res = $('#res');
+    // 2026-12-11 グルグルが終わらない不具合：前は「同じ人を4秒以内にもう一度（貼り付け→調べるボタン／Enter）」のとき、
+    //   先に番号（findSeq）だけ進めてから止めていたので、最初の答えが返ってきても「古い答え」として捨てられ、グルグルのままになっていた。
+    //   同じ人を調べている最中なら、何もしない（番号も進めない）＝最初の答えがそのまま出る。
+    if (findBusy.q === q && Date.now() - findBusy.t < 90000) return;
+    const res = $('#res');
+    if (sendQ().some(x => x.a !== 'sent' && x.a !== 'skip' && x.u === q)) { ++findSeq; clearTimeout(findSlow); res.innerHTML = '<div class="note ok"><div class="big">記入中です</div>@' + esc(q) + ' は「送った！」を押したところです。</div>'; return; }
+    // 同じ人を続けて調べたとき（Instagramから戻って貼り直すなど）は、2分以内なら前の結果をすぐ出す
+    const memo = findMemo.get(q);
+    if (memo && Date.now() - memo.t < FIND_MEMO_MS) { ++findSeq; clearTimeout(findSlow); showFind(memo.j); return; }
+    const seq = ++findSeq;
     clearTimeout(findSlow);
-    if (q === lastCheck.q && Date.now() - lastCheck.t < 4000) return;   // 2026-12-07 貼り付け＋Enter＋ボタンで同じ人を何回も調べていた（サーバーが混む）
-    lastCheck = { q, t: Date.now() };
-    if (sendQ().some(x => x.a !== 'sent' && x.a !== 'skip' && x.u === q)) { res.innerHTML = '<div class="note ok"><div class="big">記入中です</div>@' + esc(q) + ' は「送った！」を押したところです。</div>'; return; }
+    findBusy = { q, t: Date.now() };
     res.innerHTML = '<div class="skel" style="height:80px"></div><div class="wait">@' + esc(q) + ' を調べています…</div>';
     findSlow = setTimeout(() => { const w = $('.wait', res); if (w && seq === findSeq) w.textContent = 'みんなのリストと照らし合わせています。あと少し…'; }, 3500);
     const j = await api('check', { q });
+    if (findBusy.q === q) findBusy = { q: '', t: 0 };
     clearTimeout(findSlow);
+    if (j.ok) findMemo.set(q, { j, t: Date.now() });
     if (seq !== findSeq) return;   // あとから別の人を調べた
     if (!j.ok) { res.innerHTML = '<div class="note warn">' + esc(errMsg(j)) + '</div>'; return; }
     showFind(j);
@@ -663,7 +673,7 @@ function bindFind() {
   // 先頭の @ と空白は入れなくてよい（@ は欄の左に出している）。URL はユーザー名にする
   $('#q').addEventListener('input', e => { const v = e.target.value, n = /instagram\.com\//i.test(v) ? parseUser(v) : v.replace(/^\s*@/, '').replace(/\s+/g, ''); if (n !== v) e.target.value = n; });
 }
-let findRestored = false, lastCheck = { q: '', t: 0 };
+let findRestored = false;
 function restoreFindOnce() { if (!findRestored && D) { findRestored = true; restoreFind(); } }
 
 // さがすの結果を端末に置く（Instagram から戻ったときにページが読み直されても、「送った！」まで続けられるように）
@@ -816,6 +826,7 @@ function showFind(j, st) {
     toast(copyText(buildText(L, name)) ? 'コピーしました。Instagramで貼り付けて送ってね' : 'コピーできませんでした');
   };
   $('#fSent').onclick = () => {
+    findMemo.delete(u);
     setSendQ(sendQ().filter(x => x.a === 'sent' || x.u !== u).concat([Object.assign({ a: 'add', u, msg: L, t: Date.now(), d: D ? D.today : '' }, day ? { day } : {})]));
     ls.set('tg_defmsg', L); saveFind(null);
     if (D) { if (!day) D.stats.today++; D.stats.month++; D.stats.total++; render(); }
