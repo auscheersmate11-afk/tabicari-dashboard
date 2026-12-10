@@ -19,6 +19,14 @@
  *   {action:"sent",  key, id, method}           … id＝配布ID
  *   {action:"skip",  key, id, reason, note}
  *   {action:"check", key, q}                    … Instagram のユーザー名 or URL で Customer List を見る（読むだけ）
+ *   {action:"batch", key, ops:[{a:'sent'|'skip', id, method, tno, reason, note}]} … 端末にたまった操作をまとめて1回で（2026-12-10）
+ *
+ * 2026-12-10 菊地さん指示「旅キャリGoと同じく、送ったらすぐスプシに転記・自分のページにもすぐ反映」：
+ *   送信済みを書いたら、返事に「記入のお願い券」（qs：名前・時刻・CMQ_SECRET で作った署名）を付ける。ページがそれを (元データ)スプシの Apps Script
+ *   （mg_api.gs の doPost → cm_quick.gs）に送ると、その場で Customer List・配布台帳・リスト・送信ログに記入する
+ *   （スクリプトプロパティ CMQ_URL＝そのウェブアプリのURL、CMQ_SECRET＝cmqSetup で作った合言葉。ここから UrlFetch で呼ばないのは、新しい権限の承認が要らないようにするため）。
+ *   記入できなかったときは今までどおり毎時の記入で入る。
+ *   自分の数字（今日・今月・累計）は、台帳の数＋「専用スプシで送信完了なのに、まだ台帳の数に入っていない行」で数える（記入待ち・数字の作り直し待ちでも減らない）。
  *
  * 本人確認は合言葉：スクリプトプロパティ CM_KEYS = {"合言葉": "受講生の名前"}（cmIssueKeys で作る。名前ごとの個人ページURLは cmIssueKeys のログと「個人ページURL」タブに出る）
  */
@@ -54,6 +62,7 @@ function doPost(e) {
     if (req.action === 'me') { var me = cmMe_(P); if (me && me.ok) me.pref = cmPrefGet_(name); return cmOut_(me); }
     if (req.action === 'sent') return cmOut_(cmSet_(P, req, 'sent'));
     if (req.action === 'skip') return cmOut_(cmSet_(P, req, 'skip'));
+    if (req.action === 'batch') return cmOut_(cmBatch_(P, req.ops));
     return cmOut_({ ok: false, error: 'action' });
   } catch (err) {
     console.error(err);
@@ -163,10 +172,7 @@ function cmMe_(P) {
       list: cmList_(r, C), left: due ? cmDiff_(due, today) : 0 });
   });
   cards.sort(function (a, b) { return a.left - b.left; });
-  var st = cmStats_(P.name);
-  var doneToday = M.v.filter(function (r) { return String(r[C.st]).trim() === '送信完了' && cmDate_(r[C.date]) <= today && String(r[C.cl] || '') === ''; }).length;
-  // 今日の数：台帳の「送信完了日＝今日」＋まだ台帳に入っていない送信完了（毎時の記入待ち）
-  st.today = Math.max(st.today, st.todayLedger + doneToday);
+  var st = cmPlusPending_(cmStats_(P.name), M, today);
   var ig = T.body[CM.IG_TPL] && P.en ? T.body[CM.IG_TPL].replace(/\{NAME\}/g, P.en.trim()) : '';   // 英語の名前が無い人は今までどおり専用スプシの文章
   return { ok: true, name: P.name, en: P.en, ig: ig, igNo: ig ? CM.IG_TPL : '', today: today, perDay: P.perDay, goal: CM.GOAL, stats: st, cards: cards,
     reasons: M.reasons.length ? M.reasons : ['抹茶・カフェと関係ない', 'お店がない・閉店', '連絡先が見つからない', 'インスタしかない', '前に自分で送った', '送れない国', 'その他（メモに書く）'],
@@ -192,18 +198,34 @@ function cmMp_(name) {
 }
 
 function cmSet_(P, req, kind) {
+  var j = cmBatch_(P, [Object.assign({}, req, { a: kind })]);
+  if (!j.ok) return j;
+  var r = j.res[0] || { ok: false, error: 'id' };
+  return r.ok ? { ok: true, kind: 'ok', row: r.row, qs: j.qs } : { ok: false, error: r.error };
+}
+
+// まとめて書く：専用スプシを1回だけ読んで、送信済み・送らないを書く → 送信済みがあれば、その場で Customer List などへの記入を頼む
+function cmBatch_(P, ops) {
+  ops = (Array.isArray(ops) ? ops : []).slice(0, 60);
+  if (!ops.length) return { ok: true, res: [] };
   var lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return { ok: false, error: 'busy' };
+  var res = [], anySent = false;
   try {
-    var M = cmMy_(P), C = M.C, id = String(req.id || '');
-    for (var i = 0; i < M.v.length; i++) {
-      if (String(M.v[i][C.id]) !== id) continue;
-      var row = i + 3, now = String(M.v[i][C.st]).trim();
-      if (now !== '未送信') return { ok: false, error: 'state' };
+    var M = cmMy_(P), C = M.C, at = {};
+    M.v.forEach(function (r, i) { var id = String(r[C.id] || '').trim(); if (id) at[id] = i; });
+    ops.forEach(function (o) {
+      var id = String(o.id || '').trim(), i = at[id];
+      if (i == null) { res.push({ id: id, ok: false, error: 'id' }); return; }
+      var row = i + 3, now = String(M.v[i][C.st]).trim(), kind = o.a === 'skip' ? 'skip' : 'sent';
+      if (now !== '未送信') {   // もう同じ操作が入っている（送り直し）は成功あつかい
+        var same = (kind === 'sent' && now === '送信完了') || (kind === 'skip' && now === 'あえて送らない');
+        res.push(same ? { id: id, ok: true, row: row, again: true } : { id: id, ok: false, error: 'state' }); return;
+      }
       if (kind === 'sent') {
-        var how = ['Instagram', 'メール', 'お問合せフォーム'].indexOf(req.method) >= 0 ? req.method : '';
+        var how = ['Instagram', 'メール', 'お問合せフォーム'].indexOf(o.method) >= 0 ? o.method : '';
         if (how && C.how >= 0) M.sh.getRange(row, C.how + 1).setValue(how);
         // インスタは T10 で送るので、専用スプシの「1通目の文章」「文章の番号」も T10 に直す（台帳・返信率が正しい番号で数えられるように）
-        if (how === 'Instagram' && req.tno === CM.IG_TPL && C.tno >= 0 && String(M.v[i][C.tno]).trim() !== CM.IG_TPL) {
+        if (how === 'Instagram' && o.tno === CM.IG_TPL && C.tno >= 0 && String(M.v[i][C.tno]).trim() !== CM.IG_TPL) {
           var T = cmTpls_(), body = T.body[CM.IG_TPL];
           if (body && P.en) {
             if (C.text >= 0) M.sh.getRange(row, C.text + 1).setValue(body.replace(/\{NAME\}/g, P.en.trim()).replace(/\{SHOP\}/g, String(M.v[i][C.shop] || '')));
@@ -211,19 +233,30 @@ function cmSet_(P, req, kind) {
           }
         }
         M.sh.getRange(row, C.st + 1).setValue('送信完了');
+        M.v[i][C.st] = '送信完了'; anySent = true;
       } else {
-        var why = String(req.reason || '').slice(0, 60);
+        var why = String(o.reason || '').slice(0, 60);
         if (M.reasons.length && M.reasons.indexOf(why) < 0) why = M.reasons[M.reasons.length - 1];
         if (C.why >= 0 && why) M.sh.getRange(row, C.why + 1).setValue(why);
-        var note = String(req.note || '').slice(0, 80);
+        var note = String(o.note || '').slice(0, 80);
         if (note && C.memo >= 0) M.sh.getRange(row, C.memo + 1).setValue((String(M.v[i][C.memo] || '') ? M.v[i][C.memo] + ' / ' : '') + note);
         M.sh.getRange(row, C.st + 1).setValue('あえて送らない');
+        M.v[i][C.st] = 'あえて送らない';
       }
-      SpreadsheetApp.flush();
-      return { ok: true, kind: 'ok', row: row };
-    }
-    return { ok: false, error: 'id' };
+      res.push({ id: id, ok: true, row: row });
+    });
+    SpreadsheetApp.flush();
   } finally { lock.releaseLock(); }
+  return { ok: true, res: res, qs: anySent ? cmQuickSig_(P.name) : null };
+}
+
+// 記入のお願い券：(元データ)側が同じ CMQ_SECRET で署名を確かめる（15分だけ有効）
+function cmQuickSig_(name) {
+  var pr = PropertiesService.getScriptProperties(), url = pr.getProperty('CMQ_URL'), sec = pr.getProperty('CMQ_SECRET');
+  if (!url || !sec) return null;
+  var t = String(Date.now()), raw = Utilities.computeHmacSha256Signature(name + '|' + t, sec, Utilities.Charset.UTF_8);
+  var sig = raw.map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+  return { u: url, n: name, t: t, s: sig };
 }
 
 // 自分の数字：配布台帳（送信完了日・文章の番号・Customer List のID）＋ Customer List の返信
@@ -241,7 +274,7 @@ function cmStatsAll_() {
   var lg = SpreadsheetApp.openById(CM.MASTER_ID).getSheetByName(CM.LEDGER_TAB);
   var lv = lg.getLastRow() > 1 ? lg.getRange(2, 1, lg.getLastRow() - 1, 15).getValues() : [];
   var by = {};
-  lv.forEach(function (r) { if (String(r[11]).trim() !== '送信完了') return; var k = cmNorm_(r[2]); (by[k] || (by[k] = [])).push(r); });
+  lv.forEach(function (r) { if (String(r[11]).trim() !== '送信完了') return; var k = cmNorm_(r[2]); (by[k] || (by[k] = [])).push(r); });   // r[0]＝配布ID
   var dest = SpreadsheetApp.openById(CM.MASTER_ID).getSheetByName(CM.DEST_TAB).getRange('A2:A').getValues();
   dest.forEach(function (r) { var k = cmNorm_(r[0]); if (k && !by[k]) by[k] = []; });
   var reply = cmReplies_(), out = {}, put = {};
@@ -250,8 +283,9 @@ function cmStatsAll_() {
   return out;
 }
 function cmStatOne_(mine, reply, today) {
-  var month = today.slice(0, 7), byDay = {}, byMsg = {}, rep = 0;
+  var month = today.slice(0, 7), byDay = {}, byMsg = {}, rep = 0, ids = [];
   mine.forEach(function (r) {
+    var did = String(r[0] || '').trim(); if (did) ids.push(did);
     var d = cmDate_(r[12]) || cmDate_(r[1]); if (d) byDay[d] = (byDay[d] || 0) + 1;
     var t = String(r[10] || '').trim() || '—', got = !!reply[String(r[14] || '').trim()];
     var b = byMsg[t] || (byMsg[t] = { n: 0, reply: 0 }); b.n++; if (got) { b.reply++; rep++; }
@@ -262,8 +296,39 @@ function cmStatOne_(mine, reply, today) {
   while (byDay[d0]) { streak++; d0 = cmAddDays_(d0, -1); }
   var monthN = 0; Object.keys(byDay).forEach(function (d) { if (d.slice(0, 7) === month) monthN += byDay[d]; });
   return { total: mine.length, month: monthN, today: byDay[today] || 0, todayLedger: byDay[today] || 0, reply: rep,
-    replyRate: mine.length ? Math.round(rep / mine.length * 1000) / 10 : 0, streak: streak, days: days, byMsg: byMsg };
+    replyRate: mine.length ? Math.round(rep / mine.length * 1000) / 10 : 0, streak: streak, days: days, byMsg: byMsg, ids: ids };
 }
+// 台帳の数（覚えておいた分）に、専用スプシで「送信完了」なのにまだ入っていない行を足す（2026-12-10）
+//   入っているかは配布IDで見る（st.ids＝台帳で送信完了の配布ID）。日付は記入欄の「✓ 12/10 記入」の日、まだ記入されていなければ今日。
+//   以前は「今日」にだけ足していて、累計・今月は毎時の記入（夜1〜5時は止まる）＋数字の作り直し（10分ごと）が済むまで増えなかった＝合計が実際より少なく見えた
+function cmPlusPending_(st, M, today) {
+  var C = M.C, have = {}, add = {};
+  (st.ids || []).forEach(function (d) { have[d] = 1; });
+  M.v.forEach(function (r) {
+    if (String(r[C.st]).trim() !== '送信完了') return;
+    var id = String(r[C.id] || '').trim(); if (!id || have[id]) return;
+    var mk = C.cl >= 0 ? String(r[C.cl] || '') : '', m = mk.match(/^✓\s*(\d{1,2})\/(\d{1,2})/), d = today;
+    if (m) { var y = +today.slice(0, 4), mo = +m[1]; if (mo > +today.slice(5, 7)) y--; d = y + '/' + ('0' + mo).slice(-2) + '/' + ('0' + m[2]).slice(-2); }
+    add[d] = (add[d] || 0) + 1;
+  });
+  var n = 0; Object.keys(add).forEach(function (d) { n += add[d]; });
+  var o = JSON.parse(JSON.stringify(st)); delete o.ids;
+  o.pending = n;
+  if (!n) return o;
+  o.total += n;
+  Object.keys(add).forEach(function (d) {
+    if (d.slice(0, 7) === today.slice(0, 7)) o.month += add[d];
+    if (d === today) o.today += add[d];
+    (o.days || []).forEach(function (x) { if (today.slice(0, 5) + x.d === d) x.n += add[d]; });
+  });
+  var byDay = {}; (o.days || []).forEach(function (x) { byDay[x.d] = x.n; });
+  var streak = 0, k = (o.days || []).length - 1; if (k >= 0 && !o.days[k].n) k--;
+  while (k >= 0 && o.days[k].n) { streak++; k--; }
+  if (streak && k < 0) streak = Math.max(streak, o.streak || 0);   // 14日より前から続いている人は前の数を使う
+  o.streak = Math.max(o.streak || 0, streak);
+  return o;
+}
+
 // 10分ごと（cmSetupTrigger で作る）：全員分の数字を先に作っておく（ページを開いたときに待たせない）
 function cmWarm() { cmStatsAll_(); }
 function cmSetupTrigger() {
@@ -297,21 +362,7 @@ function cmCheck_(name, req) {
 
 // ================= 最初に1回・人が増えたとき =================
 // cmIssueKeys：配布先の全員に合言葉を作り、(元データ) の「個人ページURL」タブに 名前・URL を書く（もう持っている人は同じURLのまま）
-function cmIssueKeys() {
-  var keys = cmKeys_(), byName = {};
-  Object.keys(keys).forEach(function (k) { byName[cmNorm_(keys[k])] = k; });
-  var ss = SpreadsheetApp.openById(CM.MASTER_ID), v = ss.getSheetByName(CM.DEST_TAB).getDataRange().getValues(), out = [['受講生', '個人ページURL（本人だけに渡す）']];
-  for (var i = 1; i < v.length; i++) {
-    var name = String(v[i][0] || '').trim(); if (!name || !cmSheetId_(v[i][3])) continue;
-    var k = byName[cmNorm_(name)];
-    if (!k) { k = Utilities.getUuid().replace(/-/g, '').slice(0, 24); keys[k] = name; byName[cmNorm_(name)] = k; }
-    out.push([name, CM.APP_BASE + k]);
-  }
-  PropertiesService.getScriptProperties().setProperty('CM_KEYS', JSON.stringify(keys));
-  var sh = ss.getSheetByName(CM.URL_TAB) || ss.insertSheet(CM.URL_TAB);
-  sh.clearContents(); sh.getRange(1, 1, out.length, 2).setValues(out); sh.setFrozenRows(1);
-  console.log(out.map(function (r) { return r.join('  '); }).join('\n'));
-}
+function cmIssueKeys() { cmAutoNew(); }   // 2026-11-21〜 今までの行（C列の鍵も）を消さずに、新しい人だけ下に足す
 
 // 動作確認（エディタで実行）：配布先の最初の人の画面データをログに出す（書きこみはしない）
 function cmTestMe() {
@@ -328,30 +379,109 @@ function cmLinkAll() {
   var urls = {};
   m.getSheetByName(CM.URL_TAB).getDataRange().getValues().slice(1).forEach(function (r) { if (r[0] && r[1]) urls[cmNorm_(r[0])] = String(r[1]); });
   var dest = m.getSheetByName(CM.DEST_TAB).getDataRange().getValues().slice(1);
-  var H = 'Matcha Go!はこちら', S = '（スマホで1件ずつ送れる、あなた専用のページ）\n';
-  var B = '毎朝、新しい会社が届きます。送ったら「ステータス」を「送信完了」に（Customer List へは1時間以内に自動で記入）。送らない会社は「あえて送らない」＋右端の「送らない理由」（その他はメモに一言）。3日たっても送らなかった会社は、ほかのメンバーに回ります。';
   var done = 0, skip = 0, ng = [];
   dest.forEach(function (r) {
-    var name = String(r[0]).trim(), su = String(r[3] || ''), id = (su.match(/\/d\/([\w-]+)/) || [])[1];
+    var name = String(r[0]).trim(), id = cmSheetId_(r[3]);
     if (!name || !id) return;
     var url = urls[cmNorm_(name)];
     if (!url) { ng.push(name + '(URLなし)'); return; }
-    try {
-      var sh = SpreadsheetApp.openById(id).getSheetByName(CM.MY_TAB);
-      if (!sh) { ng.push(name + '(タブなし)'); return; }
-      var c = sh.getRange(1, 1);
-      if (String(c.getValue()).indexOf(H) === 0) { skip++; return; }
-      var base = SpreadsheetApp.newTextStyle().setFontSize(11).setBold(false).setUnderline(false).setForegroundColor('#1F3864').build();
-      var rt = SpreadsheetApp.newRichTextValue().setText(H + S + B)
-        .setTextStyle(0, (H + S + B).length, base)
-        .setTextStyle(0, H.length, SpreadsheetApp.newTextStyle().setFontSize(20).setBold(true).setUnderline(true).setForegroundColor('#2E86D6').build())
-        .setLinkUrl(0, H.length, url)
-        .setTextStyle(H.length, H.length + S.length, SpreadsheetApp.newTextStyle().setFontSize(11).setBold(true).setForegroundColor('#1F3864').build())
-        .build();
-      c.setRichTextValue(rt);
-      sh.setRowHeight(1, 90);
-      done++;
-    } catch (e) { ng.push(name + '(' + e.message + ')'); }
+    var res = cmLinkOne_(id, url);
+    if (res === 'done') done++; else if (res === 'skip') skip++; else ng.push(name + '(' + res + ')');
   });
   Logger.log('入れた ' + done + '人・もう入っていた ' + skip + '人・できなかった ' + ng.length + '人 ' + ng.join(' / '));
+}
+
+// 1人分：A1 にリンクを入れる。戻り値 'done'（入れた）・'skip'（もう入っていた）・それ以外はできなかった理由
+function cmLinkOne_(sheetId, url) {
+  var H = 'Matcha Go!はこちら', S = '（スマホで1件ずつ送れる、あなた専用のページ）\n';
+  var B = '毎朝、新しい会社が届きます。送ったら「ステータス」を「送信完了」に（Customer List へは1時間以内に自動で記入）。送らない会社は「あえて送らない」＋右端の「送らない理由」（その他はメモに一言）。3日たっても送らなかった会社は、ほかのメンバーに回ります。';
+  try {
+    var sh = SpreadsheetApp.openById(sheetId).getSheetByName(CM.MY_TAB);
+    if (!sh) return 'タブなし';
+    var c = sh.getRange(1, 1);
+    if (String(c.getValue()).indexOf(H) === 0) return 'skip';
+    var base = SpreadsheetApp.newTextStyle().setFontSize(11).setBold(false).setUnderline(false).setForegroundColor('#1F3864').build();
+    var rt = SpreadsheetApp.newRichTextValue().setText(H + S + B)
+      .setTextStyle(0, (H + S + B).length, base)
+      .setTextStyle(0, H.length, SpreadsheetApp.newTextStyle().setFontSize(20).setBold(true).setUnderline(true).setForegroundColor('#2E86D6').build())
+      .setLinkUrl(0, H.length, url)
+      .setTextStyle(H.length, H.length + S.length, SpreadsheetApp.newTextStyle().setFontSize(11).setBold(true).setForegroundColor('#1F3864').build())
+      .build();
+    c.setRichTextValue(rt);
+    sh.setRowHeight(1, 90);
+    return 'done';
+  } catch (e) { return e.message; }
+}
+
+// ===== 新しい人に自動で作って配る（2026-11-21〜・1時間ごと。cmSetupAutoNew で動かす） =====
+// 1. 配布先に専用スプシ付きで載った人に合言葉を作り、「個人ページURL」タブの下に足す（今までの行・URLは変えない）
+// 2. C列（抹茶の個人ページ＝自分タブの数字）が空の人は、運営用スプシ「抹茶 個人の数字（運営用）」一覧の「本人用ページ」から写す（Macが毎朝作る）
+// 3. 専用スプシ「見込み顧客リスト」A1 に「Matcha Go!はこちら」リンクを入れる（入れ終わった人は CM_LINKED に覚えて次から開かない。
+//    タブがまだ無い＝配布がまだの人は、次の回にもう一度ためす）
+var CM_OPS_ID = '1awy4Crek8oZGcMELWCmR1_n33TEJsCyj39aFRhjRcGs';   // 抹茶 個人の数字（運営用）
+function cmAutoNew() {
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) return;
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var keys = cmKeys_(), byName = {};
+    Object.keys(keys).forEach(function (k) { byName[cmNorm_(keys[k])] = k; });
+    var ss = SpreadsheetApp.openById(CM.MASTER_ID);
+    var dest = ss.getSheetByName(CM.DEST_TAB).getDataRange().getValues().slice(1);
+    var sh = ss.getSheetByName(CM.URL_TAB);
+    if (!sh) { sh = ss.insertSheet(CM.URL_TAB); sh.getRange(1, 1, 1, 3).setValues([['受講生', '個人ページURL（本人だけに渡す）', '抹茶の個人ページ（自分タブの数字・本人だけ）']]); sh.setFrozenRows(1); }
+    var last = sh.getLastRow(), rows = last > 1 ? sh.getRange(2, 1, last - 1, 3).getValues() : [];
+    var inTab = {}; rows.forEach(function (r, i) { if (r[0]) inTab[cmNorm_(r[0])] = i; });
+
+    // 1. 新しい人
+    var add = [], added = [];
+    dest.forEach(function (r) {
+      var name = String(r[0] || '').trim(), n = cmNorm_(name);
+      if (!name || !cmSheetId_(r[3]) || inTab[n] !== undefined) return;
+      var k = byName[n];
+      if (!k) { k = Utilities.getUuid().replace(/-/g, '').slice(0, 24); keys[k] = name; byName[n] = k; }
+      inTab[n] = rows.length + add.length; add.push([name, CM.APP_BASE + k, '']); added.push(name);
+    });
+    if (add.length) {
+      props.setProperty('CM_KEYS', JSON.stringify(keys));
+      sh.getRange(last + 1, 1, add.length, 3).setValues(add);
+      rows = rows.concat(add);
+    }
+
+    // 2. C列が空の人に、運営用スプシから本人用ページを写す
+    var filled = [];
+    if (rows.some(function (r) { return r[0] && !r[2]; })) {
+      var mp = {};
+      try {
+        var o = SpreadsheetApp.openById(CM_OPS_ID).getSheetByName('一覧'), ol = o.getLastRow();
+        if (ol >= 6) o.getRange(6, 1, ol - 5, 4).getValues().forEach(function (r) { if (r[0] && /[?&]p=/.test(String(r[3]))) mp[cmNorm_(r[0])] = String(r[3]); });
+      } catch (e) { console.warn('運営用スプシ：' + e.message); }
+      rows.forEach(function (r, i) {
+        if (!r[0] || r[2]) return; var u = mp[cmNorm_(r[0])]; if (!u) return;
+        sh.getRange(i + 2, 3).setValue(u); r[2] = u; filled.push(String(r[0]));
+      });
+      if (filled.length) CacheService.getScriptCache().remove('cm_mp1');
+    }
+
+    // 3. 専用スプシにリンクを入れる
+    var linked = {}; try { linked = JSON.parse(props.getProperty('CM_LINKED') || '{}'); } catch (e) {}
+    var url = {}; rows.forEach(function (r) { if (r[0] && r[1]) url[cmNorm_(r[0])] = String(r[1]); });
+    var done = [], wait = [];
+    dest.forEach(function (r) {
+      var name = String(r[0] || '').trim(), n = cmNorm_(name), id = cmSheetId_(r[3]);
+      if (!name || !id || !url[n] || linked[n] === id) return;
+      var res = cmLinkOne_(id, url[n]);
+      if (res === 'done' || res === 'skip') { linked[n] = id; if (res === 'done') done.push(name); }
+      else wait.push(name + '(' + res + ')');
+    });
+    props.setProperty('CM_LINKED', JSON.stringify(linked));
+    console.log('新しい人 ' + added.length + (added.length ? '：' + added.join('・') : '') +
+      '／自分タブの鍵を写した ' + filled.length + (filled.length ? '：' + filled.join('・') : '') +
+      '／リンクを入れた ' + done.length + (done.length ? '：' + done.join('・') : '') +
+      '／まだ入れられない ' + wait.length + (wait.length ? '：' + wait.join('・') : ''));
+  } finally { lock.releaseLock(); }
+}
+function cmSetupAutoNew() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cmAutoNew') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('cmAutoNew').timeBased().everyHours(1).create();
+  cmAutoNew();
 }

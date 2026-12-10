@@ -118,6 +118,8 @@ main { padding: 14px 16px calc(96px + env(safe-area-inset-bottom)); max-width: 1
 .sec-h h2 { margin: 0; font-size: 16px; font-weight: 900; white-space: nowrap; }
 .sec-h .hint { font-size: 12px; color: var(--muted); }
 .cards { display: grid; gap: 14px; }
+.qbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--yellow-soft); color: var(--ink); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; line-height: 1.5; }
+.qbar button { flex: none; border: 0; border-radius: 999px; background: var(--navy); color: #fff; font-weight: 700; font-size: 12.5px; padding: 8px 12px; cursor: pointer; }
 @media (min-width: 860px) { .cards { grid-template-columns: 1fr 1fr; } }
 
 /* ---- 送り先のカード（チケットの形・右の半券は回収までの日数） ---- */
@@ -518,6 +520,7 @@ details.old { margin-top: 10px; } details.old summary { cursor: pointer; font-si
           <div class="meta" id="hMeta"></div>
         </div>
         <div id="fromBan"></div>
+        <div class="qbar" id="qbar" role="status" hidden></div>
         <div class="sec-h"><h2>DMを送る</h2><span class="hint">配られたお店・期限の近い順</span></div>
         <div class="cards" id="cards"><div class="skel"></div><div class="skel"></div></div>
         <div id="doneBox"></div>
@@ -580,7 +583,7 @@ let KEY = '';
 let D = null;            // サーバーから来たデータ
 let pend = new Map();    // 取り消しを待っている操作 id → {timer, run}
 const sending = new Set();   // サーバーに送っている途中の id（カードを出さない）
-const hidden = id => pend.has(id) || sending.has(id);
+const hidden = id => pend.has(id) || sending.has(id) || inQ(id);
 let lastOpened = '';
 
 // ---- サーバーとのやり取り ----
@@ -589,7 +592,8 @@ async function api(action, body = {}, tries = 2, keepalive = false) {
   keepalive = keepalive || document.visibilityState === 'hidden';   // Instagram に移る瞬間に送る分も届くように
   let res;
   try {
-    res = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ action, key: KEY }, body)), keepalive, redirect: 'follow' });
+    const ac = window.AbortController ? new AbortController() : null, to = ac ? setTimeout(() => ac.abort(), 90000) : 0;   // 返事が来ないまま止まらないよう90秒で打ち切る
+    try { res = await fetch(API, Object.assign({ method: 'POST', body: JSON.stringify(Object.assign({ action, key: KEY }, body)), keepalive, redirect: 'follow' }, ac && !keepalive ? { signal: ac.signal } : {})); } finally { clearTimeout(to); }
   } catch (e) { if (tries > 0) { await sleep(1500); return api(action, body, tries - 1); } return { ok: false, error: 'net' }; }
   let j; try { j = await res.json(); } catch (e) { return { ok: false, error: 'server' }; }
   if (!j.ok && j.error === 'busy' && tries > 0) { await sleep(3000); return api(action, body, tries - 1); }
@@ -852,31 +856,98 @@ function later(c, el, label, run) {
 }
 function updateBadge() { const n = D.cards.filter(c => !hidden(c.id)).length; $$('[data-badge]').forEach(b => { b.hidden = !n; b.textContent = n; }); }
 
+// 2026-12-10 送信済み・送らないは端末の「記入待ち」に入れて、カードはその場で消す・数字もその場で増やす。サーバーへは後ろでまとめて送る（届くまで何度でも）。
+// サーバーは受け取ったら、その場で Customer List・配布台帳にも記入する（前は毎時の記入を待っていた）
 function onSent(c, el) {
   const method = howOf(c);
   later(c, el, '送信済みにしました', async () => {
-    const j = await api('sent', { id: c.id, method, tno: tnoFor(c, method) });
-    if (j.ok) {
-      D.cards = D.cards.filter(x => x.id !== c.id);
-      D.stats.today++; D.stats.month++; D.stats.total++;
-      ls.del('cm_open_' + c.id); ls.del('cm_how_' + c.id);
-      afterSend(j);
-    } else { toast(errMsg(j)); if (j.error === 'id' || j.error === 'state') setTimeout(load, 300); }
+    enqueue({ a: 'sent', id: c.id, method, tno: tnoFor(c, method), t: Date.now() });
+    D.stats.today++; D.stats.month++; D.stats.total++;
+    ls.del('cm_open_' + c.id); ls.del('cm_how_' + c.id);
+    afterSend();
   });
 }
-function afterSend(j) {
+function afterSend() {
   const n = D.stats.today;
-  if (!D.cards.length) { burst(); showOver('🎉', '今日の分ぜんぶ完了！', '<p>今日は ' + n + '件 送りました。おつかれさまでした！ Customer List には1時間以内に自動で記入されます。続きは明日の朝。</p>', 'OK'); return; }
+  if (!D.cards.filter(c => !hidden(c.id)).length) { burst(); showOver('🎉', '今日の分ぜんぶ完了！', '<p>今日は ' + n + '件 送りました。おつかれさまでした！ Customer List にもすぐ記入されます。続きは明日の朝。</p>', 'OK'); return; }
   const k = 'cm_rest_' + D.today + '_' + Math.floor(n / 15);
   if (n > 0 && n % 15 === 0 && !ls.get(k, '')) { ls.set(k, '1'); showOver('☕', 'ひと休みしよう', '<p>' + n + '通 送りました！ 続けて送りすぎると、Instagramに止められることがあります。<b>少し時間をあけてから</b>続きを送ってください。</p>', '続ける'); }
 }
 
 function doSkip(c, el, reason, note) {
   later(c, el, '「送らない」にしました', async () => {
-    const j = await api('skip', { id: c.id, reason, note });
-    if (j.ok) { D.cards = D.cards.filter(x => x.id !== c.id); ls.del('cm_open_' + c.id); ls.del('cm_how_' + c.id); }
-    else toast(errMsg(j));
+    enqueue({ a: 'skip', id: c.id, reason, note, t: Date.now() });
+    ls.del('cm_open_' + c.id); ls.del('cm_how_' + c.id);
   });
+}
+
+// ---- 記入待ち（端末に保存 cm_sendq）。項目：{a:'sent', id, method, tno, t} | {a:'skip', id, reason, note, t} ----
+function sendQ() { try { return JSON.parse(ls.get('cm_sendq', '[]')) || []; } catch (e) { return []; } }
+function setSendQ(a) { if (a.length) ls.set('cm_sendq', JSON.stringify(a)); else ls.del('cm_sendq'); renderQBar(); }
+function inQ(id) { return sendQ().some(x => x.id === id); }
+function enqueue(it) { setSendQ(sendQ().filter(x => x.id !== it.id).concat([it])); setTimeout(flushSendQ, 0); }
+const qOp = it => it.a === 'skip' ? { a: 'skip', id: it.id, reason: it.reason, note: it.note } : { a: 'sent', id: it.id, method: it.method, tno: it.tno };
+const FINAL_ERR = ['id', 'state'];   // もう一度送っても意味がない返事（期限切れ・もう終わっているカード）。それ以外（通信・混雑・サーバーの不調）は端末に残してまた送る
+let qBusy = 0, qTimer = 0, qSynced = 0;
+function undoCount() { if (D) { D.stats.today = Math.max(0, D.stats.today - 1); D.stats.month = Math.max(0, D.stats.month - 1); D.stats.total = Math.max(0, D.stats.total - 1); } }
+// 1件分の返事を画面に反映する。true＝記入待ちから消してよい
+function qApply(it, r) {
+  if (!r || (!r.ok && FINAL_ERR.indexOf(r.error) < 0)) return false;
+  if (D) D.cards = D.cards.filter(x => x.id !== it.id);
+  if (!r.ok) { toast(errMsg(r)); if (it.a === 'sent') undoCount(); }
+  return true;
+}
+async function flushSendQ() {
+  if (DEMO) { const ids = sendQ().map(x => x.id); if (D) D.cards = D.cards.filter(c => ids.indexOf(c.id) < 0); setSendQ([]); render(); return; }
+  if (!KEY || !API || !sendQ().length) { renderQBar(); return; }
+  if (qBusy && Date.now() - qBusy < 120000) return;
+  qBusy = Date.now(); clearTimeout(qTimer); renderQBar();
+  let done = 0, oldServer = false;
+  try {
+    for (let round = 0; round < 5 && sendQ().length; round++) {
+      const go = sendQ().slice(0, 40);
+      const j = await api('batch', { ops: go.map(qOp) }, 3);
+      if (!j.ok && j.error === 'action') { oldServer = true; break; }
+      if (!j.ok || !Array.isArray(j.res)) break;   // 通信・混雑：端末に残して後で
+      if (j.qs) quickSync(j.qs);
+      const gone = new Set();
+      go.forEach((it, i) => { if (qApply(it, j.res[i])) { gone.add(it.id); done++; } });
+      setSendQ(sendQ().filter(x => !gone.has(x.id)));
+      render();
+      if (gone.size < go.length) break;
+    }
+    if (oldServer) {   // 前の版のサーバー（batch が無い）：1件ずつ
+      for (const it of sendQ()) {
+        const o = qOp(it), act = o.a; delete o.a;
+        const r = await api(act, o, 3);
+        if (!qApply(it, r)) break;
+        setSendQ(sendQ().filter(y => y.id !== it.id)); done++; render();
+      }
+    }
+  } finally { qBusy = 0; }
+  renderQBar();
+  if (sendQ().length) qTimer = setTimeout(flushSendQ, 15000);
+  else if (done && Date.now() - qSynced > 30000 && !pend.size) { qSynced = Date.now(); setTimeout(load, 1500); }   // 全部届いたら、サーバーの本当の数に合わせる
+}
+// 送信済みが届いたら、その場で Customer List・配布台帳にも記入してもらう（サーバーがくれた15分だけ使える券を、配布の仕組みのウェブアプリへ渡す）
+// 失敗しても大丈夫：いつもどおり毎時の記入で入る
+function quickSync(qs) {
+  if (!qs || !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(qs.u || '')) return;
+  try { fetch(qs.u, { method: 'POST', body: JSON.stringify({ action: 'cmsync', name: qs.n, t: qs.t, sig: qs.s }), keepalive: true, redirect: 'follow' }).catch(() => {}); } catch (e) {}
+}
+// 画面を離れる瞬間（Instagram に移る・閉じる）は、全部を1回で送る（返事は待たない。二重に届いてもサーバーは「もう入っている」と返すだけ）
+function beaconSendQ() {
+  if (DEMO || !KEY || !API) return;
+  const q = sendQ(); if (!q.length) return;
+  try { fetch(API, { method: 'POST', body: JSON.stringify({ action: 'batch', key: KEY, ops: q.slice(0, 40).map(qOp) }), keepalive: true, redirect: 'follow' }).catch(() => {}); } catch (e) {}
+}
+function renderQBar() {
+  const b = $('#qbar'); if (!b) return;
+  const n = DEMO ? 0 : sendQ().length;
+  b.hidden = !n; if (!n) return;
+  b.innerHTML = '<span>⏳ 記入待ち <b>' + n + '</b>件' + (qBusy ? '（記入中…）' : '（電波が戻るか、次にこの画面を開いたときに自動で記入します）') + '</span>' +
+    (qBusy ? '' : '<button type="button" id="qNow">いま記入する</button>');
+  const x = $('#qNow'); if (x) x.onclick = () => { qBusy = 0; flushSendQ(); };
 }
 
 // ---- 下から出る画面 ----
@@ -1320,7 +1391,11 @@ async function load() {
     if (j.error === 'key') ls.del('cm_key');
     return;
   }
+  // まだサーバーに届いていない記入待ちは、カードを出さず数字に足しておく（届いたあとはサーバーの数に入っている）
+  const q = sendQ(), qs = q.filter(x => x.a === 'sent' && j.cards.some(c => c.id === x.id)).length;
+  if (q.length) { j.cards = j.cards.filter(c => !q.some(x => x.id === c.id)); j.stats.today += qs; j.stats.month += qs; j.stats.total += qs; }
   D = j; loadedAt = Date.now(); applyPref(j.pref); render(); saveCache(); firstRun();
+  if (q.length) flushSendQ();
 }
 // 前回の中身を端末に置いて、開いた瞬間に出す（サーバーの返事は数秒かかるため。届いたら差し替える）
 function todayJst() { const p = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()); const g = t => (p.find(x => x.type === t) || {}).value; return g('year') + '/' + g('month') + '/' + g('day'); }
@@ -1330,15 +1405,17 @@ function loadCache() {
 }
 function firstRun() {
   if (ls.get('cm_agree', '')) return;
-  showOver('🍵', 'Matcha Go!へようこそ', '<p>' + esc(D.name) + 'さん専用のページです。</p><ul><li>このURLは<b>ほかの人に渡さないで</b>ください</li><li>お店の情報は外に出さないでください</li><li>届くお店は専用スプシ「見込み顧客リスト」と同じです</li><li>送信は自分で押します（ページは文章のコピーと、Instagram・メール・サイトを開くところまで）</li><li>送ったら必ず「送信済み」を押してください（1時間以内に Customer List に自動で記入されます）</li><li>15通ごとにひと休み</li></ul><p>ホーム画面に追加すると、アプリのように開けます（iPhoneは共有ボタン→「ホーム画面に追加」）。</p>', 'わかりました', () => ls.set('cm_agree', '1'));
+  showOver('🍵', 'Matcha Go!へようこそ', '<p>' + esc(D.name) + 'さん専用のページです。</p><ul><li>このURLは<b>ほかの人に渡さないで</b>ください</li><li>お店の情報は外に出さないでください</li><li>届くお店は専用スプシ「見込み顧客リスト」と同じです</li><li>送信は自分で押します（ページは文章のコピーと、Instagram・メール・サイトを開くところまで）</li><li>送ったら必ず「送信済み」を押してください（Customer List にもすぐ自動で記入されます）</li><li>15通ごとにひと休み</li></ul><p>ホーム画面に追加すると、アプリのように開けます（iPhoneは共有ボタン→「ホーム画面に追加」）。</p>', 'わかりました', () => ls.set('cm_agree', '1'));
 }
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
     // 閉じる前に、取り消し待ちの操作はすぐ送る
     pend.forEach((p, id) => { clearTimeout(p.timer); pend.delete(id); p.run(); });
+    beaconSendQ();
     return;
   }
+  if (sendQ().length) flushSendQ();
   if (lastOpened) {   // Instagram から戻ってきた
     const el = $('.card[data-id="' + lastOpened + '"]');
     if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('送れたら「送信済み」を押してね'); }
@@ -1351,6 +1428,8 @@ $$('[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 $$('[data-reload]').forEach(b => b.onclick = () => load());
 $('#scrim').onclick = () => { closeSheet(); renderCards(); };
 bindCards(); bindFind();
+window.addEventListener('pagehide', () => { pend.forEach((p, id) => { clearTimeout(p.timer); pend.delete(id); p.run(); }); beaconSendQ(); });   // 更新・閉じるときも、取り消し待ちの分を記入待ちに入れてから送る
+renderQBar();
 showTab(['today', 'find', 'me', 'goal'].includes(ls.get('cm_tab', 'today')) ? ls.get('cm_tab', 'today') : 'today');
 if (!KEY && !DEMO) {
   $('#hTitle').textContent = '専用URLで開いてください';
