@@ -618,8 +618,17 @@ function openTpl(c, el) {
   $('#tClose', s).onclick = () => { closeSheet(); renderCards(); };
 }
 
+// 2026-12-13 追加の理由（サーバーの一覧に無くても「その他」の前に出す。並びと既存の理由はそのまま）
+const EXTRA_REASONS = ['日本の方ではないため', '相互フォローでないと送信できないため'];
+function skipReasons() {
+  const base = (D.reasons || []).slice(), add = EXTRA_REASONS.filter(r => base.indexOf(r) < 0);
+  const k = base.indexOf('その他');
+  if (k < 0) return base.concat(add);
+  return base.slice(0, k).concat(add, base.slice(k));
+}
+
 function openSkip(c, el) {
-  const s = openSheet('<h3>あえて送らない理由</h3><div class="reasons">' + D.reasons.map((r, i) => '<label><input type="radio" name="rs" value="' + esc(r) + '"' + (i === 0 ? ' checked' : '') + '>' + esc(r) + '</label>').join('') + '</div>' +
+  const s = openSheet('<h3>あえて送らない理由</h3><div class="reasons">' + skipReasons().map((r, i) => '<label><input type="radio" name="rs" value="' + esc(r) + '"' + (i === 0 ? ' checked' : '') + '>' + esc(r) + '</label>').join('') + '</div>' +
     '<input class="inp" id="rOther" placeholder="ひとこと（その他のとき）" maxlength="50">' +
     '<div class="row2"><button class="btn line" id="rCancel" type="button">やめる</button><button class="btn go" id="rOk" type="button">送らないにする</button></div>' +
     '<p style="margin:0;font-size:12px;color:var(--muted)">「送らない」にした人は、ほかの人にも配られません。</p>');
