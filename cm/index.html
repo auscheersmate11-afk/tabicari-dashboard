@@ -660,6 +660,7 @@ const HELLO = { Germany: 'Hallo', Austria: 'Hallo', Switzerland: 'Hallo', Nether
   Vietnam: 'Xin chào', Indonesia: 'Halo', Malaysia: 'Hai', Greece: 'Γεια σας', Bulgaria: 'Здравейте', Ukraine: 'Привіт', Israel: 'Shalom', UAE: 'Marhaba', 'Saudi Arabia': 'Marhaba' };
 function hookOf(c) {
   const v = ls.get('cm_hook_' + c.id, ''); if (HOOKS.some(h => h[0] === v)) return v;
+  const lk = lookOf(c); if (lk && HOOKS.some(h => h[0] === lk.k)) return lk.k;
   return hookAuto(c);
 }
 // まだ選んでいないときの最初の選択：お店の名前・種類から決める（2026-12-14 菊地さん「最初から選ばれていて、その理由が一言わかるように」）
@@ -673,10 +674,31 @@ function hookAuto(c) {
   if (/\btea\b|tea ?(house|room|shop|bar)|thé|chá|teahouse/i.test(n)) return 'shop';
   return 'vibe';
 }
+// サイトがあるお店は、受け口（cm_api action 'look'）がサイトを読んで決める。結果は端末に保存 cm_look_<id>（{k,w,item}、k='' は決められなかった）
+const lookOf = c => { try { return JSON.parse(ls.get('cm_look_' + c.id, 'null')); } catch (e) { return null; } };
+const looking = new Set(), lookFail = new Set(); let lookRun = 0;   // lookFail：この画面を開いている間は読み直さない
+function lookQueue() {
+  if (!D) return;
+  const todo = D.cards.filter(c => c.site && !hidden(c.id) && !lookOf(c) && !looking.has(c.id) && !lookFail.has(c.id) && !HOOKS.some(h => h[0] === ls.get('cm_hook_' + c.id, '')));
+  while (lookRun < 2 && todo.length) {
+    const c = todo.shift(); looking.add(c.id); lookRun++;
+    api('look', { u: c.site }, 1).then(j => {
+      lookRun--;
+      if (j && j.ok && 'k' in j) ls.set('cm_look_' + c.id, JSON.stringify({ k: j.k || '', w: (j.w || []).slice(0, 3), item: j.item || '' })); else lookFail.add(c.id);
+      looking.delete(c.id);
+      const el = document.querySelector('.card[data-id="' + CSS.escape(c.id) + '"]');
+      if (el && !el.contains(document.activeElement)) el.outerHTML = cardHtml(c);
+      lookQueue();
+    });
+  }
+}
 const shopUrl = c => c.user ? profUrl(c.user) : (c.site || '');
 // 日本語で入れたら、サーバー（Google 翻訳）で英語にしたもの（cm_iten_）を使う。英語にできるまでは一般的な言葉のまま
 const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
-const itemOf = c => { const v = ls.get('cm_item_' + c.id, '').trim(); return !JA.test(v) ? v : ls.get('cm_iten_' + c.id, '').trim(); };
+const itemOf = c => {
+  const v = ls.get('cm_item_' + c.id, '').trim(); if (v) return !JA.test(v) ? v : ls.get('cm_iten_' + c.id, '').trim();
+  const lk = lookOf(c); return lk && lk.item && lk.k === hookOf(c) ? lk.item : '';   // サイトで見つけた言葉（例 cinnamon rolls）
+};
 function hookLine(c) {
   const h = HOOKS.find(x => x[0] === hookOf(c)); let n = 0; for (const ch of String(c.id)) n = (n * 31 + ch.codePointAt(0)) >>> 0;
   const shop = (c.disp || c.user || 'your café').trim(), country = (c.country || '').trim() || 'your city';
@@ -698,10 +720,13 @@ function personalize(c, t) {
 }
 function hookHtml(c) {
   const k = hookOf(c);
-  const picked = HOOKS.some(h => h[0] === ls.get('cm_hook_' + c.id, '')), u = shopUrl(c), lb = HOOKS.find(h => h[0] === k)[1];
+  const picked = HOOKS.some(h => h[0] === ls.get('cm_hook_' + c.id, '')), lk = lookOf(c), u = shopUrl(c), lb = HOOKS.find(h => h[0] === k)[1];
   return '<div class="hook"><div class="hook-top"><div class="hook-h">お店で目に入ったものは？<small>選ぶと、その店向けの一文があいさつのあとに入ります</small></div>' +
     (u ? '<a class="hook-go" href="' + esc(u) + '" target="_blank" rel="noopener">お店を見る ↗</a>' : '') + '</div>' +
-    '<div class="hook-auto">' + (picked ? '✓ あなたが選んだ「' + esc(lb) + '」で一文を作っています' : '💡 お店の名前・種類から「<b>' + esc(lb) + '</b>」を選んでいます。お店を見て、ちがえばタップで変えてね') + '</div><div class="hook-p">' +
+    '<div class="hook-auto">' + (picked ? '✓ あなたが選んだ「' + esc(lb) + '」で一文を作っています'
+      : lk && lk.k === k ? '🔎 お店のサイトを見て「<b>' + esc(lb) + '</b>」を選んでいます' + (lk.w && lk.w.length ? '（サイトに ' + lk.w.map(esc).join('・') + '）' : '') + '。ちがえばタップで変えてね'
+      : looking.has(c.id) || (c.site && !lk && !lookFail.has(c.id)) ? '🔎 お店のサイトを見ています…（いまは名前・種類から「<b>' + esc(lb) + '</b>」）'
+      : '💡 ' + (lk && c.site ? 'サイトからは決めきれなかったので、' : '') + 'お店の名前・種類から「<b>' + esc(lb) + '</b>」を選んでいます。お店を見て、ちがえばタップで変えてね') + '</div><div class="hook-p">' +
     HOOKS.map(h => '<button type="button" data-act="hook" data-k="' + h[0] + '" aria-pressed="' + (h[0] === k) + '">' + h[1] + '</button>').join('') + '</div>' +
     '<div class="hook-q">気づいたことがあれば書いてね（日本語でOK・なくてもOK）</div>' +
     '<input class="hook-i" data-item placeholder="' + esc(HOOKS.find(h => h[0] === k)[3]) + '" value="' + esc(ls.get('cm_item_' + c.id, '')) + '" maxlength="40">' +
@@ -834,7 +859,7 @@ function renderCards() {
   if (!list.length) {
     box.innerHTML = '<div class="empty"><b>' + (D.cards.length ? '今日の分はぜんぶ終わり！' : 'いま送る人はいません') + '</b>' +
       (D.stats.today ? '今日は ' + D.stats.today + '通 送りました。' : '') + '明日の朝、次のお店が届きます。</div>';
-  } else box.innerHTML = list.map(cardHtml).join('');
+  } else { box.innerHTML = list.map(cardHtml).join(''); setTimeout(lookQueue, 300); }
   if (list.length) box.insertAdjacentHTML('beforeend', '<div class="fromline">' + (mailFrom() ? '<span>✉ 送るアドレス <b>' + esc(mailFrom()) + '</b> <button type="button" id="fromChg">変える</button></span>' : '') +
     '<span>✍️ メールの署名 <b>' + (mailSig().trim() ? '登録ずみ' : 'なし') + '</b> <button type="button" id="sigChg">' + (mailSig().trim() ? '変える' : '登録する') + '</button></span></div>');
   const fc = $('#fromChg'); if (fc) fc.onclick = openFrom;
@@ -1538,6 +1563,7 @@ if (!KEY && !DEMO) {
 // ---- 見本（?demo=1）：架空のデータ。どこにも記録しない ----
 function demoApi(action, body) {
   if (action === 'check') return Promise.resolve({ ok: true, kind: 'new', user: String(body.q || 'cafe_sample').replace(/^.*instagram\.com\//, '').replace(/[/?].*$/, '').replace(/^@/, ''), list: '#' });
+  if (action === 'look') { const M = { 'https://example.com/': { ok: true, k: 'shop', w: ['hojicha', 'genmaicha', 'loose leaf'], item: 'hojicha' } }; return sleep(1200).then(() => M[body.u] || { ok: true, k: '' }); }
   if (action === 'tr') { const M = { 'シナモンロール': 'cinnamon rolls', '大きな窓': 'big windows', 'いちご抹茶ラテ': 'strawberry matcha latte', 'テラス席': 'terrace seating' }; return Promise.resolve({ ok: true, en: M[body.q] || 'sample' }); }
   if (action !== 'me') return Promise.resolve({ ok: true, kind: 'ok', row: 1 });
   const T = n => 'Dear ' + n + ' Team,\n\nI\'m reaching out from Japan. We supply authentic Japanese matcha to cafes, and wholesalers around the world.\n\nQuick question:\nAre you 100% satisfied with your current Matcha?\n\n(見本の文章です)';
