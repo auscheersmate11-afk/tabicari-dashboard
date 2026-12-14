@@ -170,6 +170,9 @@ main { padding: 14px 16px calc(96px + env(safe-area-inset-bottom)); max-width: 1
 .hook-p button { border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .hook-p button[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); border-color: transparent; }
 .hook-i { width: 100%; box-sizing: border-box; margin-top: 7px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 16px; background: var(--surface); color: var(--ink); }
+.hook-q { margin-top: 8px; font-size: 12px; font-weight: 700; color: var(--ink); }
+.hook-en { margin-top: 5px; font-size: 12px; color: var(--muted); }
+.hook-en b { color: var(--ink); }
 .hook-l { margin-top: 7px; font-size: 12.5px; line-height: 1.5; color: var(--ink); font-style: italic; }
 .msgline { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); }
 .msgline button { border: 0; background: none; color: var(--sky); text-decoration: underline; text-underline-offset: 3px; font-size: 12.5px; padding: 6px 0; cursor: pointer; white-space: nowrap; }
@@ -639,13 +642,13 @@ const withSig = t => { const g = mailSig().trim(); return g ? String(t || '').re
 // ---- お店ごとの一文（2026-12-14 菊地さん：費用ゼロで「ちゃんと見てくれてる」とわかる書き出しを）----
 // 送る人がお店のインスタ・サイトで目に入ったものを1つ選ぶ（＋任意でメニュー名）→ 文頭近くに1〜2行入る。相手の国の言葉のあいさつにもする
 const HOOKS = [
-  ['matcha', '抹茶ドリンク', 'matcha latte', ['Your {ITEM} at {SHOP} caught my eye — you can tell it\'s made with real care.', 'I loved the color of your {ITEM} — it\'s clear you take matcha seriously.']],
-  ['art', 'ラテアート', 'latte art', ['The {ITEM} at {SHOP} is beautiful — every cup looks made with care.', 'I loved your {ITEM} — it really shows your team\'s craft.']],
-  ['bake', '焼き菓子・ケーキ', 'pastries', ['Your {ITEM} caught my eye — what a perfect match for matcha.', 'I couldn\'t stop looking at your {ITEM} — such a lovely fit with matcha.']],
-  ['vibe', 'お店の雰囲気', '', ['{SHOP} has such a warm, relaxing feel — it really stood out among cafés in {COUNTRY}.', 'I love the calm, cozy space you\'ve created at {SHOP}.']],
-  ['coffee', 'コーヒー', 'coffee', ['Your {ITEM} caught my eye — the care behind each cup really comes through.', 'It\'s clear {SHOP} puts real care into its {ITEM}.']],
-  ['food', 'ブランチ・料理', 'brunch', ['Your {ITEM} caught my eye — exactly the kind of place I\'d love to visit.', 'Everything on your {ITEM} menu looks so fresh and colorful.']],
-  ['shop', '商品・品ぞろえ', 'tea selection', ['Your {ITEM} caught my eye — every product feels carefully chosen.', 'I was impressed by the {ITEM} at {SHOP} — it\'s clear you curate it with care.']]];
+  ['matcha', '抹茶ドリンク', 'matcha latte', '例：いちご抹茶ラテ、抹茶ソフト', ['Your {ITEM} at {SHOP} caught my eye — you can tell it\'s made with real care.', 'I loved the color of your {ITEM} — it\'s clear you take matcha seriously.']],
+  ['art', 'ラテアート', 'latte art', '例：白鳥のラテアート、ハートのラテアート', ['The {ITEM} at {SHOP} is beautiful — every cup looks made with care.', 'I loved your {ITEM} — it really shows your team\'s craft.']],
+  ['bake', '焼き菓子・ケーキ', 'pastries', '例：シナモンロール、抹茶のチーズケーキ', ['Your {ITEM} caught my eye — what a perfect match for matcha.', 'I couldn\'t stop looking at your {ITEM} — such a lovely fit with matcha.']],
+  ['vibe', 'お店の雰囲気', '', '例：大きな窓、木のカウンター、テラス席', ['{SHOP} has such a warm, relaxing feel — it really stood out among cafés in {COUNTRY}.', 'I love the calm, cozy space you\'ve created at {SHOP}.'], ['I love the {ITEM} at {SHOP} — such a warm, relaxing space.', 'The {ITEM} at {SHOP} caught my eye — what a calm, cozy place.']],
+  ['coffee', 'コーヒー', 'coffee', '例：浅煎りのハンドドリップ、オーツミルクラテ', ['Your {ITEM} caught my eye — the care behind each cup really comes through.', 'It\'s clear {SHOP} puts real care into its {ITEM}.']],
+  ['food', 'ブランチ・料理', 'brunch', '例：アボカドトースト、パンケーキ', ['Your {ITEM} caught my eye — exactly the kind of place I\'d love to visit.', 'Everything on your {ITEM} menu looks so fresh and colorful.']],
+  ['shop', '商品・品ぞろえ', 'tea selection', '例：ほうじ茶の品ぞろえ、オリジナルの茶缶', ['Your {ITEM} caught my eye — every product feels carefully chosen.', 'I was impressed by the {ITEM} at {SHOP} — it\'s clear you curate it with care.']]];
 const HELLO = { Germany: 'Hallo', Austria: 'Hallo', Switzerland: 'Hallo', Netherlands: 'Hallo', France: 'Bonjour', Belgium: 'Bonjour', Luxembourg: 'Bonjour', Monaco: 'Bonjour',
   Spain: 'Hola', Mexico: 'Hola', 'Costa Rica': 'Hola', Argentina: 'Hola', Chile: 'Hola', Colombia: 'Hola', Peru: 'Hola', Uruguay: 'Hola', Ecuador: 'Hola', Panama: 'Hola', Guatemala: 'Hola',
   Italy: 'Ciao', Portugal: 'Olá', Brazil: 'Olá', Sweden: 'Hej', Denmark: 'Hej', Norway: 'Hei', Finland: 'Hei', Iceland: 'Halló', Poland: 'Cześć', Czechia: 'Ahoj', 'Czech Republic': 'Ahoj',
@@ -656,11 +659,14 @@ function hookOf(c) {
   if (/卸|小売|ショップ|販売/.test(c.kind || '')) return 'shop';
   return /matcha|抹茶/i.test(c.disp || '') ? 'matcha' : 'vibe';
 }
-const itemOf = c => ls.get('cm_item_' + c.id, '').trim();
+// 日本語で入れたら、サーバー（Google 翻訳）で英語にしたもの（cm_iten_）を使う。英語にできるまでは一般的な言葉のまま
+const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
+const itemOf = c => { const v = ls.get('cm_item_' + c.id, '').trim(); return !JA.test(v) ? v : ls.get('cm_iten_' + c.id, '').trim(); };
 function hookLine(c) {
   const h = HOOKS.find(x => x[0] === hookOf(c)); let n = 0; for (const ch of String(c.id)) n = (n * 31 + ch.codePointAt(0)) >>> 0;
   const shop = (c.disp || c.user || 'your café').trim(), country = (c.country || '').trim() || 'your city';
-  return h[3][n % h[3].length].replace(/\{ITEM\}/g, itemOf(c) || h[2]).replace(/\{SHOP\}/g, shop).replace(/\{COUNTRY\}/g, country);
+  const it = itemOf(c), T = it && h[5] ? h[5] : h[4];
+  return T[n % T.length].replace(/\{ITEM\}/g, it || h[2]).replace(/\{SHOP\}/g, shop).replace(/\{COUNTRY\}/g, country);
 }
 // 1行目「Hi / Dear ◯◯ Team,」→ 相手の国のあいさつに。「I noticed your …」の行があれば差し替え、なければあいさつ（と自己紹介）のすぐ後に入れる
 function personalize(c, t) {
@@ -678,7 +684,9 @@ function hookHtml(c) {
   const k = hookOf(c);
   return '<div class="hook"><div class="hook-h">お店で目に入ったものは？<small>選ぶと、その店向けの一文が文頭に入ります</small></div><div class="hook-p">' +
     HOOKS.map(h => '<button type="button" data-act="hook" data-k="' + h[0] + '" aria-pressed="' + (h[0] === k) + '">' + h[1] + '</button>').join('') + '</div>' +
-    '<input class="hook-i" data-item placeholder="メニュー名など（英語・なくてOK）例: strawberry matcha latte" value="' + esc(itemOf(c)) + '" maxlength="40">' +
+    '<div class="hook-q">気づいたことがあれば書いてね（日本語でOK・なくてもOK）</div>' +
+    '<input class="hook-i" data-item placeholder="' + esc(HOOKS.find(h => h[0] === k)[3]) + '" value="' + esc(ls.get('cm_item_' + c.id, '')) + '" maxlength="40">' +
+    (JA.test(ls.get('cm_item_' + c.id, '')) ? '<div class="hook-en">' + (itemOf(c) ? '英語にすると：<b>' + esc(itemOf(c)) + '</b>' : '英語にしています…') + '</div>' : '') +
     '<div class="hook-l">“' + esc(hookLine(c)) + '”</div></div>';
 }
 function textFor(c, how) { if (how === 'Instagram' && igText(c)) return personalize(c, igText(c)); return how === 'メール' ? withSig(personalize(c, splitMail(c.text).body)) : personalize(c, splitMail(c.text).body); }
@@ -855,7 +863,14 @@ function bindCards() {
   $('#cards').addEventListener('change', e => {
     const i = e.target.closest('[data-item]'); if (!i) return;
     const el = i.closest('.card'), c = D.cards.find(x => x.id === el.dataset.id); if (!c) return;
-    const v = i.value.trim(); v ? ls.set('cm_item_' + c.id, v) : ls.del('cm_item_' + c.id); el.outerHTML = cardHtml(c);
+    const v = i.value.trim(); v ? ls.set('cm_item_' + c.id, v) : ls.del('cm_item_' + c.id); ls.del('cm_iten_' + c.id); el.outerHTML = cardHtml(c);
+    if (JA.test(v)) api('tr', { q: v }).then(j => {
+      if (ls.get('cm_item_' + c.id, '') !== v) return;
+      let en = j && j.ok ? String(j.en || '').trim().replace(/\.$/, '') : '';
+      if (/^[A-Z][a-z]/.test(en)) en = en.charAt(0).toLowerCase() + en.slice(1);
+      if (en && !JA.test(en)) ls.set('cm_iten_' + c.id, en); else toast('英語にできませんでした。英語で入れるか、空のままでもOKです');
+      const e2 = document.querySelector('.card[data-id="' + CSS.escape(c.id) + '"]'); if (e2) e2.outerHTML = cardHtml(c);
+    });
   });
 }
 
@@ -1504,6 +1519,7 @@ if (!KEY && !DEMO) {
 // ---- 見本（?demo=1）：架空のデータ。どこにも記録しない ----
 function demoApi(action, body) {
   if (action === 'check') return Promise.resolve({ ok: true, kind: 'new', user: String(body.q || 'cafe_sample').replace(/^.*instagram\.com\//, '').replace(/[/?].*$/, '').replace(/^@/, ''), list: '#' });
+  if (action === 'tr') { const M = { 'シナモンロール': 'cinnamon rolls', '大きな窓': 'big windows', 'いちご抹茶ラテ': 'strawberry matcha latte', 'テラス席': 'terrace seating' }; return Promise.resolve({ ok: true, en: M[body.q] || 'sample' }); }
   if (action !== 'me') return Promise.resolve({ ok: true, kind: 'ok', row: 1 });
   const T = n => 'Dear ' + n + ' Team,\n\nI\'m reaching out from Japan. We supply authentic Japanese matcha to cafes, and wholesalers around the world.\n\nQuick question:\nAre you 100% satisfied with your current Matcha?\n\n(見本の文章です)';
   const days = Array.from({ length: 14 }, (_, i) => ({ d: '11/' + String(i + 4).padStart(2, '0'), n: [6, 12, 0, 15, 20, 9, 18, 20, 0, 14, 20, 16, 11, 8][i] }));
