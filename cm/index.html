@@ -724,9 +724,9 @@ function hookHtml(c) {
   return '<div class="hook"><div class="hook-top"><div class="hook-h">お店で目に入ったものは？<small>選ぶと、その店向けの一文があいさつのあとに入ります</small></div>' +
     (u ? '<a class="hook-go" href="' + esc(u) + '" target="_blank" rel="noopener">お店を見る ↗</a>' : '') + '</div>' +
     '<div class="hook-auto">' + (picked ? '✓ あなたが選んだ「' + esc(lb) + '」で一文を作っています'
-      : lk && lk.k === k ? '🔎 お店のサイトを見て「<b>' + esc(lb) + '</b>」を選んでいます' + (lk.w && lk.w.length ? '（サイトに ' + lk.w.map(esc).join('・') + '）' : '') + '。ちがえばタップで変えてね'
+      : lk && lk.k === k ? '🔎 お店のサイトを見て「<b>' + esc(lb) + '</b>」を選んでいます' + (lk.w && lk.w.length ? '（サイトに ' + lk.w.map(esc).join('・') + '）' : '') + '。違う場合はタップで変更'
       : looking.has(c.id) || (c.site && !lk && !lookFail.has(c.id)) ? '🔎 お店のサイトを見ています…（いまは名前・種類から「<b>' + esc(lb) + '</b>」）'
-      : '💡 ' + (lk && c.site ? 'サイトからは決めきれなかったので、' : '') + 'お店の名前・種類から「<b>' + esc(lb) + '</b>」を選んでいます。お店を見て、ちがえばタップで変えてね') + '</div><div class="hook-p">' +
+      : '💡 ' + (lk && c.site ? 'サイトからは決めきれなかったので、' : '') + 'お店の名前・種類から「<b>' + esc(lb) + '</b>」を選んでいます。お店を見て、違う場合はタップで変更') + '</div><div class="hook-p">' +
     HOOKS.map(h => '<button type="button" data-act="hook" data-k="' + h[0] + '" aria-pressed="' + (h[0] === k) + '">' + h[1] + '</button>').join('') + '</div>' +
     '<div class="hook-q">気づいたことがあれば書いてね（日本語でOK・なくてもOK）</div>' +
     '<input class="hook-i" data-item placeholder="' + esc(HOOKS.find(h => h[0] === k)[3]) + '" value="' + esc(ls.get('cm_item_' + c.id, '')) + '" maxlength="40">' +
