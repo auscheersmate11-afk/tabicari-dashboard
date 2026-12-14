@@ -165,6 +165,10 @@ main { padding: 14px 16px calc(96px + env(safe-area-inset-bottom)); max-width: 1
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .hook { margin: 2px 0 10px; padding: 10px 12px; border-radius: 14px; background: var(--soft); }
 .hook-h { font-size: 12.5px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+.hook-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.hook-go { flex: none; font-size: 12px; font-weight: 700; color: var(--btn-ink); background: var(--btn); border-radius: 999px; padding: 6px 11px; text-decoration: none; white-space: nowrap; }
+.hook-auto { font-size: 11.5px; line-height: 1.5; color: var(--ink); background: #fff7d1; border-radius: 9px; padding: 6px 9px; margin: 2px 0 7px; }
+.hook-auto b { font-weight: 800; }
 .hook-h small { display: block; font-weight: 500; color: var(--muted); font-size: 11px; margin-top: 1px; }
 .hook-p { display: flex; flex-wrap: wrap; gap: 5px; }
 .hook-p button { border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
@@ -656,9 +660,20 @@ const HELLO = { Germany: 'Hallo', Austria: 'Hallo', Switzerland: 'Hallo', Nether
   Vietnam: 'Xin chào', Indonesia: 'Halo', Malaysia: 'Hai', Greece: 'Γεια σας', Bulgaria: 'Здравейте', Ukraine: 'Привіт', Israel: 'Shalom', UAE: 'Marhaba', 'Saudi Arabia': 'Marhaba' };
 function hookOf(c) {
   const v = ls.get('cm_hook_' + c.id, ''); if (HOOKS.some(h => h[0] === v)) return v;
-  if (/卸|小売|ショップ|販売/.test(c.kind || '')) return 'shop';
-  return /matcha|抹茶/i.test(c.disp || '') ? 'matcha' : 'vibe';
+  return hookAuto(c);
 }
+// まだ選んでいないときの最初の選択：お店の名前・種類から決める（2026-12-14 菊地さん「最初から選ばれていて、その理由が一言わかるように」）
+function hookAuto(c) {
+  const n = (c.disp || '') + ' ' + (c.user || '');
+  if (/卸|小売|ショップ|販売/.test(c.kind || '')) return 'shop';
+  if (/matcha|抹茶/i.test(n)) return 'matcha';
+  if (/bake|bakery|boulang|patisser|pâtisser|cake|dessert|donut|doughnut|pastr|croissant|konditor|bäcker|panader|pasticc/i.test(n)) return 'bake';
+  if (/coffee|roast|espresso|kaffee|caff[eè]|kaffe|kahve/i.test(n)) return 'coffee';
+  if (/brunch|kitchen|bistro|eatery|restaurant|diner|deli|food/i.test(n)) return 'food';
+  if (/\btea\b|tea ?(house|room|shop|bar)|thé|chá|teahouse/i.test(n)) return 'shop';
+  return 'vibe';
+}
+const shopUrl = c => c.user ? profUrl(c.user) : (c.site || '');
 // 日本語で入れたら、サーバー（Google 翻訳）で英語にしたもの（cm_iten_）を使う。英語にできるまでは一般的な言葉のまま
 const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
 const itemOf = c => { const v = ls.get('cm_item_' + c.id, '').trim(); return !JA.test(v) ? v : ls.get('cm_iten_' + c.id, '').trim(); };
@@ -683,7 +698,10 @@ function personalize(c, t) {
 }
 function hookHtml(c) {
   const k = hookOf(c);
-  return '<div class="hook"><div class="hook-h">お店で目に入ったものは？<small>選ぶと、その店向けの一文があいさつのあとに入ります</small></div><div class="hook-p">' +
+  const picked = HOOKS.some(h => h[0] === ls.get('cm_hook_' + c.id, '')), u = shopUrl(c), lb = HOOKS.find(h => h[0] === k)[1];
+  return '<div class="hook"><div class="hook-top"><div class="hook-h">お店で目に入ったものは？<small>選ぶと、その店向けの一文があいさつのあとに入ります</small></div>' +
+    (u ? '<a class="hook-go" href="' + esc(u) + '" target="_blank" rel="noopener">お店を見る ↗</a>' : '') + '</div>' +
+    '<div class="hook-auto">' + (picked ? '✓ あなたが選んだ「' + esc(lb) + '」で一文を作っています' : '💡 お店の名前・種類から「<b>' + esc(lb) + '</b>」を選んでいます。お店を見て、ちがえばタップで変えてね') + '</div><div class="hook-p">' +
     HOOKS.map(h => '<button type="button" data-act="hook" data-k="' + h[0] + '" aria-pressed="' + (h[0] === k) + '">' + h[1] + '</button>').join('') + '</div>' +
     '<div class="hook-q">気づいたことがあれば書いてね（日本語でOK・なくてもOK）</div>' +
     '<input class="hook-i" data-item placeholder="' + esc(HOOKS.find(h => h[0] === k)[3]) + '" value="' + esc(ls.get('cm_item_' + c.id, '')) + '" maxlength="40">' +
