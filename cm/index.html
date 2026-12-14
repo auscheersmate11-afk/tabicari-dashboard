@@ -677,12 +677,13 @@ function personalize(c, t) {
   if (/^I noticed your[^\n]*$/m.test(t)) return t.replace(/^I noticed your[^\n]*$/m, line);
   const ps = t.split(/\n{2,}/); let at = /,\s*$/.test(ps[0]) ? 1 : 0;
   if (ps[at] && /^I[’']m [^\n]{0,40}from [^\n]*Japan\.?\s*$/i.test(ps[at])) at++;   // T10 の「I’m ◯◯ from OGJ MATCHA in Japan.」の後
+  else { const j = ps.findIndex((x, i) => i >= at && /^I[’']m reaching out from Japan\b/i.test(x)); if (j >= 0) at = j + 1; }   // メール（T09）は「I'm reaching out from Japan. We …」の段落の後（2026-12-14 菊地さん）
   ps.splice(at, 0, line);
   return ps.join('\n\n');
 }
 function hookHtml(c) {
   const k = hookOf(c);
-  return '<div class="hook"><div class="hook-h">お店で目に入ったものは？<small>選ぶと、その店向けの一文が文頭に入ります</small></div><div class="hook-p">' +
+  return '<div class="hook"><div class="hook-h">お店で目に入ったものは？<small>選ぶと、その店向けの一文があいさつのあとに入ります</small></div><div class="hook-p">' +
     HOOKS.map(h => '<button type="button" data-act="hook" data-k="' + h[0] + '" aria-pressed="' + (h[0] === k) + '">' + h[1] + '</button>').join('') + '</div>' +
     '<div class="hook-q">気づいたことがあれば書いてね（日本語でOK・なくてもOK）</div>' +
     '<input class="hook-i" data-item placeholder="' + esc(HOOKS.find(h => h[0] === k)[3]) + '" value="' + esc(ls.get('cm_item_' + c.id, '')) + '" maxlength="40">' +
