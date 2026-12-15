@@ -124,8 +124,8 @@ main { padding: 14px 16px calc(96px + env(safe-area-inset-bottom)); max-width: 1
 
 /* ---- 送り先のカード（チケットの形・右の半券は回収までの日数） ---- */
 .card { background: var(--surface); border-radius: var(--r); box-shadow: 0 1px 2px rgba(3,17,71,.06), 0 6px 18px rgba(3,17,71,.05); overflow: hidden;
-  transition: transform .35s ease, opacity .35s ease, max-height .45s ease, margin .45s ease; max-height: 900px; }
-.card.gone { opacity: 0; transform: translateX(40px); max-height: 0; margin-top: -14px; }
+  transition: transform .35s ease, opacity .35s ease, max-height .45s ease, margin .45s ease; }
+.card.gone { opacity: 0; transform: translateX(40px); max-height: 0 !important; margin-top: -14px; }
 .card.focus { box-shadow: 0 0 0 3px var(--yellow), 0 6px 18px rgba(3,17,71,.08); }
 .tk { display: grid; grid-template-columns: 1fr 78px; position: relative; }
 .tk::before, .tk::after { content: ""; position: absolute; right: 70px; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); }
@@ -967,6 +967,8 @@ function onGo(c, el) {
 
 // 送信済み・送らない：カードを先に消して、数秒「取り消す」を出してからサーバーへ
 function later(c, el, label, run) {
+  // 2026-12-15 カードの高さに上限をつけない（お店ごとの一文・送ったあとの案内で長くなり「送信済み」が下で切れていた）。消すときだけ今の高さから0へ
+  el.style.maxHeight = el.scrollHeight + 'px'; void el.offsetHeight;
   el.classList.add('gone');
   const go = async () => { pend.delete(c.id); sending.add(c.id); try { await run(); } finally { sending.delete(c.id); render(); } };
   const t = setTimeout(go, UNDO_MS);
