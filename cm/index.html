@@ -164,14 +164,14 @@ main { padding: 14px 16px calc(96px + env(safe-area-inset-bottom)); max-width: 1
 .btn[disabled], .btn.off { opacity: .45; pointer-events: none; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .hook { margin: 2px 0 10px; padding: 10px 12px; border-radius: 14px; background: var(--soft); }
-.hook-h { font-size: 12.5px; font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+.hook-h { font-size: 12.5px; font-weight: 700; color: var(--ink); margin-bottom: 4px; align-self: center; }
 .hook-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .hook-go { flex: none; font-size: 12px; font-weight: 700; color: var(--btn-ink); background: var(--btn); border-radius: 999px; padding: 6px 11px; text-decoration: none; white-space: nowrap; }
-.hook-auto { font-size: 11.5px; line-height: 1.5; color: var(--ink); background: #fff7d1; border-radius: 9px; padding: 6px 9px; margin: 2px 0 7px; }
+.hook-auto { font-size: 11.5px; line-height: 1.4; color: var(--ink); background: #fff7d1; border-radius: 9px; padding: 4px 9px; margin: 2px 0 6px; }
 .hook-auto b { font-weight: 800; }
 .hook-h small { display: block; font-weight: 500; color: var(--muted); font-size: 11px; margin-top: 1px; }
 .hook-p { display: flex; flex-wrap: wrap; gap: 5px; }
-.hook-p button { border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.hook-p button { border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 4px 9px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .hook-p button[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); border-color: transparent; }
 .hook-i { width: 100%; box-sizing: border-box; margin-top: 7px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 16px; background: var(--surface); color: var(--ink); }
 .hook-q { margin-top: 8px; font-size: 12px; font-weight: 700; color: var(--ink); }
@@ -646,13 +646,13 @@ const withSig = t => { const g = mailSig().trim(); return g ? String(t || '').re
 // ---- お店ごとの一文（2026-12-14 菊地さん：費用ゼロで「ちゃんと見てくれてる」とわかる書き出しを）----
 // 送る人がお店のインスタ・サイトで目に入ったものを1つ選ぶ（＋任意でメニュー名）→ 文頭近くに1〜2行入る。相手の国の言葉のあいさつにもする
 const HOOKS = [
-  ['matcha', '抹茶ドリンク', 'matcha latte', '例：いちご抹茶ラテ、抹茶ソフト', ['Your {ITEM} at {SHOP} caught my eye — you can tell it\'s made with real care.', 'I loved the color of your {ITEM} — it\'s clear you take matcha seriously.']],
+  ['matcha', '抹茶', 'matcha latte', '例：いちご抹茶ラテ、抹茶ソフト', ['Your {ITEM} at {SHOP} caught my eye — you can tell it\'s made with real care.', 'I loved the color of your {ITEM} — it\'s clear you take matcha seriously.']],
   ['art', 'ラテアート', 'latte art', '例：白鳥のラテアート、ハートのラテアート', ['The {ITEM} at {SHOP} is beautiful — every cup looks made with care.', 'I loved your {ITEM} — it really shows your team\'s craft.']],
-  ['bake', '焼き菓子・ケーキ', 'pastries', '例：シナモンロール、抹茶のチーズケーキ', ['Your {ITEM} caught my eye — what a perfect match for matcha.', 'I couldn\'t stop looking at your {ITEM} — such a lovely fit with matcha.']],
-  ['vibe', 'お店の雰囲気', '', '例：大きな窓、木のカウンター、テラス席', ['{SHOP} has such a warm, relaxing feel — it really stood out among cafés in {COUNTRY}.', 'I love the calm, cozy space you\'ve created at {SHOP}.'], ['I love the {ITEM} at {SHOP} — such a warm, relaxing space.', 'The {ITEM} at {SHOP} caught my eye — what a calm, cozy place.']],
+  ['bake', '焼き菓子', 'pastries', '例：シナモンロール、抹茶のチーズケーキ', ['Your {ITEM} caught my eye — what a perfect match for matcha.', 'I couldn\'t stop looking at your {ITEM} — such a lovely fit with matcha.']],
+  ['vibe', '雰囲気', '', '例：大きな窓、木のカウンター、テラス席', ['{SHOP} has such a warm, relaxing feel — it really stood out among cafés in {COUNTRY}.', 'I love the calm, cozy space you\'ve created at {SHOP}.'], ['I love the {ITEM} at {SHOP} — such a warm, relaxing space.', 'The {ITEM} at {SHOP} caught my eye — what a calm, cozy place.']],
   ['coffee', 'コーヒー', 'coffee', '例：浅煎りのハンドドリップ、オーツミルクラテ', ['Your {ITEM} caught my eye — the care behind each cup really comes through.', 'It\'s clear {SHOP} puts real care into its {ITEM}.']],
-  ['food', 'ブランチ・料理', 'brunch', '例：アボカドトースト、パンケーキ', ['Your {ITEM} caught my eye — exactly the kind of place I\'d love to visit.', 'Everything on your {ITEM} menu looks so fresh and colorful.']],
-  ['shop', '商品・品ぞろえ', 'tea selection', '例：ほうじ茶の品ぞろえ、オリジナルの茶缶', ['Your {ITEM} caught my eye — every product feels carefully chosen.', 'I was impressed by the {ITEM} at {SHOP} — it\'s clear you curate it with care.']]];
+  ['food', '料理', 'brunch', '例：アボカドトースト、パンケーキ', ['Your {ITEM} caught my eye — exactly the kind of place I\'d love to visit.', 'Everything on your {ITEM} menu looks so fresh and colorful.']],
+  ['shop', '品ぞろえ', 'tea selection', '例：ほうじ茶の品ぞろえ、オリジナルの茶缶', ['Your {ITEM} caught my eye — every product feels carefully chosen.', 'I was impressed by the {ITEM} at {SHOP} — it\'s clear you curate it with care.']]];
 const HELLO = { Germany: 'Hallo', Austria: 'Hallo', Switzerland: 'Hallo', Netherlands: 'Hallo', France: 'Bonjour', Belgium: 'Bonjour', Luxembourg: 'Bonjour', Monaco: 'Bonjour',
   Spain: 'Hola', Mexico: 'Hola', 'Costa Rica': 'Hola', Argentina: 'Hola', Chile: 'Hola', Colombia: 'Hola', Peru: 'Hola', Uruguay: 'Hola', Ecuador: 'Hola', Panama: 'Hola', Guatemala: 'Hola',
   Italy: 'Ciao', Portugal: 'Olá', Brazil: 'Olá', Sweden: 'Hej', Denmark: 'Hej', Norway: 'Hei', Finland: 'Hei', Iceland: 'Halló', Poland: 'Cześć', Czechia: 'Ahoj', 'Czech Republic': 'Ahoj',
@@ -721,15 +721,14 @@ function personalize(c, t) {
 function hookHtml(c) {
   const k = hookOf(c);
   const picked = HOOKS.some(h => h[0] === ls.get('cm_hook_' + c.id, '')), lk = lookOf(c), u = shopUrl(c), lb = HOOKS.find(h => h[0] === k)[1];
-  return '<div class="hook"><div class="hook-top"><div class="hook-h">お店で目に入ったものは？<small>選ぶと、その店向けの一文があいさつのあとに入ります</small></div>' +
+  return '<div class="hook"><div class="hook-top"><div class="hook-h">お店で目に入ったものは？</div>' +
     (u ? '<a class="hook-go" href="' + esc(u) + '" target="_blank" rel="noopener">お店を見る ↗</a>' : '') + '</div>' +
-    '<div class="hook-auto">' + (picked ? '✓ あなたが選んだ「' + esc(lb) + '」で一文を作っています'
-      : lk && lk.k === k ? '🔎 お店のサイトを見て「<b>' + esc(lb) + '</b>」を選んでいます' + (lk.w && lk.w.length ? '（サイトに ' + lk.w.map(esc).join('・') + '）' : '') + '。違う場合はタップで変更'
-      : looking.has(c.id) || (c.site && !lk && !lookFail.has(c.id)) ? '🔎 お店のサイトを見ています…（いまは名前・種類から「<b>' + esc(lb) + '</b>」）'
-      : '💡 ' + (lk && c.site ? 'サイトからは決めきれなかったので、' : '') + 'お店の名前・種類から「<b>' + esc(lb) + '</b>」を選んでいます。お店を見て、違う場合はタップで変更') + '</div><div class="hook-p">' +
+    // 2026-12-15 カードを小さく：選んだ理由は短く1行（自分で選んだら出さない）
+    (picked ? '' : '<div class="hook-auto">' + (lk && lk.k === k ? '🔎 サイトから選択' + (lk.w && lk.w.length ? '（' + lk.w.slice(0, 2).map(esc).join('・') + '）' : '') + '。違えばタップ'
+      : looking.has(c.id) || (c.site && !lk && !lookFail.has(c.id)) ? '🔎 サイトを確認中…'
+      : '💡 店名から選択。違えばタップ') + '</div>') + '<div class="hook-p">' +
     HOOKS.map(h => '<button type="button" data-act="hook" data-k="' + h[0] + '" aria-pressed="' + (h[0] === k) + '">' + h[1] + '</button>').join('') + '</div>' +
-    '<div class="hook-q">気づいたことがあれば書いてね（日本語でOK・なくてもOK）</div>' +
-    '<input class="hook-i" data-item placeholder="' + esc(HOOKS.find(h => h[0] === k)[3]) + '" value="' + esc(ls.get('cm_item_' + c.id, '')) + '" maxlength="40">' +
+    '<input class="hook-i" data-item placeholder="気づいたこと（任意・日本語OK）" value="' + esc(ls.get('cm_item_' + c.id, '')) + '" maxlength="40">' +
     (JA.test(ls.get('cm_item_' + c.id, '')) ? '<div class="hook-en">' + (itemOf(c) ? '英語にすると：<b>' + esc(itemOf(c)) + '</b>' : '英語にしています…') + '</div>' : '') +
     '<div class="hook-l">“' + esc(hookLine(c)) + '”</div></div>';
 }
@@ -822,13 +821,13 @@ function renderHero() {
 
 function cardHtml(c) {
   const how = howOf(c), g = goOf(c), hot = c.left <= 0;
-  const chips = [c.country, c.kind].filter(Boolean).map(p => '<span class="chip">' + esc(p) + '</span>').join('') + (hot ? '<span class="chip hot">今日が送信期限</span>' : '');
+  const chips = [c.country, c.kind].filter(Boolean).map(p => '<span class="chip">' + esc(p) + '</span>').join('') + '';
   const links = [c.user ? '<a href="' + profUrl(c.user) + '" target="_blank" rel="noopener">@' + esc(c.user) + '</a>' : '', c.site ? '<a href="' + esc(c.site) + '" target="_blank" rel="noopener">サイト</a>' : '', c.mail ? '<span>' + esc(c.mail) + '</span>' : ''].filter(Boolean).join(' ・ ');
   const acts = '<div class="seg-pick how" role="group" aria-label="送り方">' + HOWS.map(h => '<button type="button" data-act="how" data-h="' + h + '" aria-pressed="' + (h === how) + '">' + (h === 'お問合せフォーム' ? 'フォーム' : h) + '</button>').join('') + '</div>' +
     '<div class="msgline"><span>文章 <b>' + esc(tnoFor(c, how) || '') + '</b>' + (how === 'メール' ? (mailParts(c).subject ? '（件名つき）' : '') + (mailSig().trim() ? '（署名つき）' : '') : '') + (how === 'メール' && !mailSig().trim() ? ' <button data-act="sig" style="font-size:12px">＋署名を登録</button>' : '') + '</span><button data-act="tpl">文章を見る</button></div>' +
     hookHtml(c) +
-    (how === 'メール' ? '<div class="fromrow">' + (mailFrom() ? '<span>✉ 送信元（From）<b>' + esc(mailFrom()) + '</b>' + (MOBILE() ? '<br><small>Gmailアプリの「From」をこのアドレスにして送ってね</small>' : '<br><small>このアドレスのGmailで開きます</small>') + '</span><button type="button" data-act="fromhelp">確かめ方</button>' : '<span class="warn">送信元（From）が未登録です</span><button type="button" data-act="fromreg">登録する</button>') + '</div>' : '') + '<a class="btn go" data-act="go"' + (g.href ? ' href="' + esc(g.href) + '" target="_blank" rel="noopener"' : ' href="#"') + '>' + ICONS[g.icon] + esc(g.label) + '</a>' +
-    '<div class="note y" data-after hidden>' + (how === 'メール' ? '件名と本文が入ったメールが開きます。' + (c.mail ? '' : '宛先（お店のメールアドレス）は自分で入れてね。') + '開かないときは本文がコピーしてあるので、メールに貼り付けて送ってね。' + (mailFrom() ? '<br><b>送る前に確認：' + (MOBILE() ? 'Gmailアプリの作成画面のいちばん上「From」が ' + esc(mailFrom()) + ' になっているか。違うときは From をタップして選んでね。' : '開いたGmailのタブ名（画面のいちばん上）に ' + esc(mailFrom()) + ' が出ているか。From の欄がある人はそこも同じか見てね。') + '</b>' : '') : 'コピーしました。' + (how === 'Instagram' ? 'Instagramで<b>長押し→ペースト</b>' : 'フォームやメールに<b>貼り付け</b>') + 'して送信') + ' → 送ったら、ここに戻って「送信済み」を押してね。</div>' +
+    (how === 'メール' ? '<div class="fromrow">' + (mailFrom() ? '<span>✉ From <b>' + esc(mailFrom()) + '</b></span><button type="button" data-act="fromhelp">確かめ方</button>' : '<span class="warn">送信元（From）が未登録です</span><button type="button" data-act="fromreg">登録する</button>') + '</div>' : '') + '<a class="btn go" data-act="go"' + (g.href ? ' href="' + esc(g.href) + '" target="_blank" rel="noopener"' : ' href="#"') + '>' + ICONS[g.icon] + esc(g.label) + '</a>' +
+    '<div class="note y" data-after hidden>' + (how === 'メール' ? (mailFrom() ? '<b>From が ' + esc(mailFrom()) + ' か確認</b>して送信' : '開かないときは本文をコピー済みなので貼り付けて送信') : 'コピー済み → ' + (how === 'Instagram' ? 'Instagramで<b>長押し→ペースト</b>' : '<b>貼り付け</b>') + 'して送信') + ' → 戻って「送信済み」</div>' +
     '<div class="row2"><button class="btn yes" data-act="sent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>送信済み</button><button class="btn no" data-act="skip">あえて送らない</button></div>';
   return '<article class="card' + (ls.get('cm_open_' + c.id, '') ? ' opened' : '') + '" data-id="' + esc(c.id) + '">' +
     '<div class="tk"><div class="main"><div class="av" style="background:' + avColor(c.disp || c.user) + '">' + esc(initial(c)) + '</div><div style="min-width:0">' +
