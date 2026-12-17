@@ -52,6 +52,10 @@ h1, h2, h3, p { margin:0; }
 .sel { position:relative; display:inline-block; justify-self:start; }
 .sel select { appearance:none; -webkit-appearance:none; border:0; cursor:pointer; border-radius:999px; padding:10px 44px 10px 20px; font:900 16px var(--jp); color:#0F1D45;
   background:linear-gradient(180deg,var(--gold-2),var(--gold)); box-shadow:0 10px 24px -12px rgba(242,183,5,.9); }
+.basis { display:inline-flex; gap:3px; padding:4px; border-radius:999px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.22); justify-self:start; }
+.basis button { border:0; cursor:pointer; border-radius:999px; padding:7px 15px; font:800 13px var(--jp); color:var(--hmuted); background:transparent; }
+.basis button.on { background:var(--gold); color:#0F1D45; }
+.tops { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
 .sel::after { content:""; position:absolute; right:19px; top:50%; width:8px; height:8px; border-right:2.5px solid #0F1D45; border-bottom:2.5px solid #0F1D45; transform:translateY(-70%) rotate(45deg); pointer-events:none; }
 .big { display:grid; gap:4px; }
 .big .lb { font-size:14px; font-weight:700; color:rgba(255,255,255,.78); }
@@ -219,7 +223,8 @@ details td.it { font-family:var(--jp); font-weight:500; text-align:left; white-s
     <div class="kv-l">
       <div class="brand"><span>旅キャリ</span><span class="go">OPS</span><span class="pill">COST</span><small id="stamp"></small></div>
       <h1><span class="word">Cost.</span>費用と純利益</h1>
-      <div class="sel"><select id="month" aria-label="見る月"></select></div>
+      <div class="tops"><div class="sel"><select id="month" aria-label="見る月"></select></div>
+        <div class="basis" id="basis" role="group" aria-label="利益の数え方"><button type="button" data-b="sale">契約金ベース</button><button type="button" data-b="paid">入金ベース</button></div></div>
       <div class="big">
         <span class="lb" id="lb">純利益</span>
         <div class="v"><small id="netY">¥</small><span class="n pos" id="net">0</span></div>
@@ -227,7 +232,7 @@ details td.it { font-family:var(--jp); font-weight:500; text-align:left; white-s
           <div><span>Cheers mateの利益</span><b id="hProfit">¥0</b></div>
           <div><span>LIBERTYの売上</span><b id="hLib">¥0</b></div>
           <div><span>費用</span><b id="hCost">¥0</b></div>
-          <div><span>旅キャリ経由の契約</span><b id="hSale">¥0</b></div>
+          <div><span id="hSaleLb">旅キャリ経由の契約</span><b id="hSale">¥0</b></div>
         </div>
         <p class="srcl" id="hSrc"></p>
         <div class="chips" id="chips"></div>
@@ -262,7 +267,7 @@ details td.it { font-family:var(--jp); font-weight:500; text-align:left; white-s
   <section class="card">
     <div class="hd">
       <div><span class="e">Sales &amp; Profit</span><h2>売上と純利益</h2></div>
-      <div class="r"><span>純利益＝Cheers mateの利益＋LIBERTYの売上−その月の費用</span></div>
+      <div class="r"><span id="stNote">純利益＝Cheers mateの利益＋LIBERTYの売上−その月の費用</span></div>
     </div>
     <div class="sales">
       <div class="pay-box" id="payBox"></div>
@@ -303,7 +308,11 @@ details td.it { font-family:var(--jp); font-weight:500; text-align:left; white-s
   var mS = function (m) { return Number(m.split('-')[1]) + '月'; };
   var dL = function (d) { var p = d.split('-'); return Number(p[1]) + '/' + Number(p[2]); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  var D, M = [], B = {}, cur;
+  var D, M = [], B = {}, cur, basis = 'sale';
+  try { if (localStorage.getItem('tc-cost-basis') === 'paid') basis = 'paid'; } catch (e) {}
+  var PD = function () { return basis === 'paid'; };
+  // 選んだ数え方での値（契約金ベース＝契約金・H/J列、入金ベース＝入金済み・I/K列）
+  var bv = function (b) { var p = PD(); var cm = p ? b.cmPaid : b.cm, lib = p ? b.libPaid : b.lib; return { sale: p ? b.paid : b.sale, cm: cm, lib: lib, net: cm + lib - b.total }; };
 
   fetch('data.json?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(init).catch(function () {
     $('app').innerHTML = '<div class="card"><p class="empty">データを読み込めませんでした。少し待ってから読み直してください。</p></div>';
@@ -324,6 +333,9 @@ details td.it { font-family:var(--jp); font-weight:500; text-align:left; white-s
     cur = saved && (saved === ALL || B[saved]) ? saved : M[M.length - 1];
     $('month').value = cur;
     $('month').addEventListener('change', function () { pick(this.value); });
+    [].forEach.call($('basis').children, function (el) { el.addEventListener('click', function () {
+      basis = el.dataset.b; try { localStorage.setItem('tc-cost-basis', basis); } catch (e) {}
+      drawSalesTable(); render(false); }); });
     $('stamp').textContent = D.updated.replace(/-/g, '/') + ' 時点（毎日自動更新）';
     $('legend').innerHTML = CATS.map(function (c) { return '<span><i style="background:' + c.c + '"></i>' + c.label + '</span>'; }).join('');
     $('note').innerHTML = D.notes.map(esc).join('<br>');
@@ -357,14 +369,17 @@ details td.it { font-family:var(--jp); font-weight:500; text-align:left; white-s
   }
 
   function render(first) {
-    var s = sum(cur), all = cur === ALL, tot = s.total || 1;
-    $('lb').textContent = all ? 'これまでの純利益（' + mS(M[0]) + '〜' + mS(M[M.length - 1]) + '）' : mL(cur) + 'の純利益';
-    count($('net'), s.net, first ? 1300 : 750);
-    var neg = s.net < 0;
+    var s = sum(cur), all = cur === ALL, tot = s.total || 1, v = bv(s), pd = PD();
+    [].forEach.call($('basis').children, function (el) { el.classList.toggle('on', el.dataset.b === basis); el.setAttribute('aria-pressed', el.dataset.b === basis); });
+    $('lb').textContent = (all ? 'これまでの純利益（' + mS(M[0]) + '〜' + mS(M[M.length - 1]) + '）' : mL(cur) + 'の純利益') + (pd ? '・入金ベース' : '・契約金ベース');
+    count($('net'), v.net, first ? 1300 : 750);
+    var neg = v.net < 0;
     $('net').className = 'n ' + (neg ? 'neg' : 'pos'); $('netY').textContent = neg ? '−¥' : '¥'; $('netY').className = neg ? 'neg' : '';
-    $('hSale').textContent = '¥' + yen(s.sale); $('hProfit').textContent = '¥' + yen(s.cm); $('hLib').textContent = '¥' + yen(s.lib);
+    $('hSaleLb').textContent = pd ? '旅キャリ経由の入金' : '旅キャリ経由の契約';
+    $('hSale').textContent = '¥' + yen(v.sale); $('hProfit').textContent = '¥' + yen(v.cm); $('hLib').textContent = '¥' + yen(v.lib);
     $('hCost').textContent = '−¥' + yen(s.total);
-    $('hSrc').innerHTML = '<span><i style="background:#7ee2a8"></i>純利益＝Cheers mateの利益＋LIBERTYの売上−費用</span><span>入金済みベースでは<b>' + sign(s.cmPaid + s.libPaid - s.total) + '</b></span>';
+    var o = pd ? s.cm + s.lib - s.total : s.cmPaid + s.libPaid - s.total;
+    $('hSrc').innerHTML = '<span><i style="background:#7ee2a8"></i>' + (pd ? '入金ベース＝入金済みの額から出した利益−費用' : '契約金ベース＝契約金から出した利益−費用') + '</span><span>' + (pd ? '契約金ベース' : '入金ベース') + 'では<b>' + sign(o) + '</b></span>';
     $('costLb').textContent = all ? '費用の内訳（これまで）' : mS(cur) + 'の費用の内訳';
     count($('total'), s.total, first ? 1200 : 700);
     drawSales(s, all);
@@ -455,10 +470,11 @@ details td.it { font-family:var(--jp); font-weight:500; text-align:left; white-s
     [].forEach.call(document.querySelectorAll('#st tbody tr'), function (el) { el.classList.toggle('on', el.dataset.m === cur); });
   }
   function drawSalesTable() {
-    var t = sum(ALL);
-    var row = function (lab, b, m) { return '<tr' + (m ? ' data-m="' + m + '"' : ' class="sum"') + '><td>' + lab + '</td><td>' + (b.sale ? '¥' + yen(b.sale) : '—') + '</td><td>' + (b.cm ? '¥' + yen(b.cm) : '—') + '</td><td>' + (b.lib ? '¥' + yen(b.lib) : '—') +
-      '</td><td>' + (b.sale ? '¥' + yen(b.paid) : '—') + '</td><td>−¥' + yen(b.total) + '</td><td class="tt ' + (b.net < 0 ? 'neg' : 'pos') + '">' + sign(b.net) + '</td></tr>'; };
-    $('st').innerHTML = '<thead><tr><th>月</th><th>契約金</th><th>Cheers mate利益</th><th>LIBERTY売上</th><th>入金済み</th><th>費用</th><th>純利益</th></tr></thead><tbody>' +
+    var t = sum(ALL), pd = PD();
+    $('stNote').textContent = '純利益＝Cheers mateの利益＋LIBERTYの売上−その月の費用（' + (pd ? '入金ベース：入金済みの額から' : '契約金ベース：契約金から') + '）';
+    var row = function (lab, b, m) { var v = bv(b); return '<tr' + (m ? ' data-m="' + m + '"' : ' class="sum"') + '><td>' + lab + '</td><td>' + (b.sale ? '¥' + yen(b.sale) : '—') + '</td><td>' + (b.sale ? '¥' + yen(b.paid) : '—') + '</td><td>' + (b.sale ? '¥' + yen(v.cm) : '—') + '</td><td>' + (b.sale ? '¥' + yen(v.lib) : '—') +
+      '</td><td>−¥' + yen(b.total) + '</td><td class="tt ' + (v.net < 0 ? 'neg' : 'pos') + '">' + sign(v.net) + '</td></tr>'; };
+    $('st').innerHTML = '<thead><tr><th>月</th><th>契約金</th><th>入金済み</th><th>Cheers mate利益' + (pd ? '（入金）' : '') + '</th><th>LIBERTY売上' + (pd ? '（入金）' : '') + '</th><th>費用</th><th>純利益' + (pd ? '（入金）' : '') + '</th></tr></thead><tbody>' +
       M.map(function (m) { return row(mL(m), B[m], m); }).join('') + '</tbody><tfoot>' + row('合計', t) + '</tfoot>';
   }
 
