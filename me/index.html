@@ -613,7 +613,7 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
   // ===== 状態 =====
   var S = { rows: [], me: '', meKey: '', tok: '', comm: null, pay: null, period: curMonth(), demo: false, goals: {}, goalMsg: null, goalOpen: false };
   // 期間は月ごと（初期は今月）。period は 'YYYY-MM' か 'all'。前の「30日・7日」の保存値は今月に戻す
-  try { var sp = localStorage.getItem('tc-me-period'); if (sp === 'all' || /^\d{4}-\d{2}$/.test(sp || '')) S.period = sp; } catch (e) {}
+  try { var sp = localStorage.getItem('tc-me-period-m'); if (sp === 'all' || /^\d{4}-\d{2}$/.test(sp || '')) S.period = sp; } catch (e) {}
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -1200,7 +1200,7 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
   $('segPeriod').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     S.period = b.dataset.v;
-    try { localStorage.setItem('tc-me-period', S.period); } catch (err) {}
+    try { localStorage.setItem('tc-me-period-m', S.period); } catch (err) {}
     render();
   });
   $('goal').addEventListener('click', function (e) {
