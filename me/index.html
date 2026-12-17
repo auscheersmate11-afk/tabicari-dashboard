@@ -369,7 +369,7 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
       </div>
       <div class="filters">
         <div class="seg" role="group" aria-label="期間" id="segPeriod">
-          <button type="button" data-v="all">全期間</button><button type="button" data-v="30">30日</button><button type="button" data-v="7">7日</button>
+          
         </div>
       </div>
     </div>
@@ -555,6 +555,7 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
     ix.date = find(/^(日付|送信日)$/, 0);
     ix.who = find(/^担当/, 1);
     ix.msg = find(/^(メッセージ|送信)$/, 4);
+    ix.book = find(/^面談予約日$/, -1);   // 予約が入った日（通知GASが記入）。月の切り替えで面談希望〜成約をこの日の月で数える
     STAGES.forEach(function (s, k) { if (s.col) ix[s.key] = find(s.col, 4 + k); });
     if (head.indexOf('担当者') < 0 && head.indexOf('担当') < 0) throw new Error('bad_sheet');
     var out = [];
@@ -564,7 +565,7 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
       if (!who) continue;
       var st = {};
       STAGES.forEach(function (s) { if (s.col) st[s.key] = done(x[ix[s.key]]); });
-      out.push({ row: r + 1, date: normDate(x[ix.date]), who: who, key: normKey(who), sent: isSent(msg), msg: msg, st: st });
+      out.push({ row: r + 1, date: normDate(x[ix.date]), bk: ix.book >= 0 ? normDate(x[ix.book]) : '', who: who, key: normKey(who), sent: isSent(msg), msg: msg, st: st });
     }
     return out;
   }
@@ -610,8 +611,9 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
   }
 
   // ===== 状態 =====
-  var S = { rows: [], me: '', meKey: '', tok: '', comm: null, pay: null, period: 'all', demo: false, goals: {}, goalMsg: null, goalOpen: false };
-  try { var sp = localStorage.getItem('tc-me-period'); if (sp) S.period = sp; } catch (e) {}
+  var S = { rows: [], me: '', meKey: '', tok: '', comm: null, pay: null, period: curMonth(), demo: false, goals: {}, goalMsg: null, goalOpen: false };
+  // 期間は月ごと（初期は今月）。period は 'YYYY-MM' か 'all'。前の「30日・7日」の保存値は今月に戻す
+  try { var sp = localStorage.getItem('tc-me-period'); if (sp === 'all' || /^\d{4}-\d{2}$/.test(sp || '')) S.period = sp; } catch (e) {}
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -620,28 +622,50 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
   function todayStr() { return ymd(new Date()); }
   function minus(days) { return ymd(new Date(Date.now() - (days - 1) * 86400000)); }
 
-  function inPeriod(r) {
-    if (S.period === 'all') return true;
-    return r.date && r.date >= minus(+S.period) && r.date <= todayStr();
+  // 共有ダッシュボードと同じ数え方：送信・返信は「その月に送ったDM」、
+  // 面談希望〜成約は「その月に面談の予約が入った人」（顧客リストの面談予約日。空ならDMを送った日）
+  function curMonth() { var t = new Date(); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2); }
+  function monthJa(m) { return (+m.slice(5, 7)) + '月'; }
+  function sentIn(r) { return S.period === 'all' || (!!r.date && r.date.slice(0, 7) === S.period); }
+  function stageIn(r) { var d = r.bk || r.date; return S.period === 'all' || (!!d && d.slice(0, 7) === S.period); }
+  function inPeriod(r) { return sentIn(r) || stageIn(r); }
+  function monthList(rows) {
+    var set = {}, cm = curMonth(); set[cm] = 1;
+    rows.forEach(function (r) {
+      if (!r.sent) return;
+      if (r.date && r.date.slice(0, 7) <= cm) set[r.date.slice(0, 7)] = 1;
+      if (r.bk && r.bk.slice(0, 7) <= cm) set[r.bk.slice(0, 7)] = 1;
+    });   // 未来の日付（入力ミス）は月のボタンにしない
+    var ms = Object.keys(set).sort().reverse(), yrs = {};
+    ms.forEach(function (m) { yrs[m.slice(0, 4)] = 1; });
+    return { list: ms, multiYear: Object.keys(yrs).length > 1 };
   }
   function mine(r) { return r.key === S.meKey; }
   function count(rows) {
-    var c = { sent: rows.length };
+    var c = { sent: 0 };
     STAGES.forEach(function (s) { if (s.col) c[s.key] = 0; });
-    rows.forEach(function (r) { STAGES.forEach(function (s) { if (s.col && r.st[s.key]) c[s.key]++; }); });
+    rows.forEach(function (r) {
+      var a = sentIn(r), b = stageIn(r);
+      if (a) c.sent++;
+      STAGES.forEach(function (s) { if (s.col && r.st[s.key] && (s.key === 'reply' ? a : b)) c[s.key]++; });
+    });
     return c;
   }
-  function periodLabel() { return S.period === 'all' ? '全期間' : '直近' + S.period + '日'; }
+  function periodLabel() {
+    if (S.period === 'all') return '全期間';
+    return (S.period.slice(0, 4) !== curMonth().slice(0, 4) ? S.period.slice(0, 4) + '年' : '') + monthJa(S.period) + (S.period === curMonth() ? '（今月）' : '');
+  }
 
   // ===== 描画 =====
   function renderKV(c) {
-    $('kvScope').textContent = S.period === 'all' ? 'ALL TIME' : 'LAST ' + S.period + ' DAYS';
+    var MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    $('kvScope').textContent = S.period === 'all' ? 'ALL TIME' : MON[+S.period.slice(5, 7) - 1] + ' ' + S.period.slice(0, 4);
     $('kvHello').innerHTML = S.me ? '<b>' + esc(S.me) + '</b> さんの結果' : '<b>あなた</b>の結果';
     $('kvSent').textContent = fmt(c.sent);
     $('kvReply').textContent = fmt(c.reply);
     $('kvSub').innerHTML = c.sent
       ? '返信率 <b>' + pct(c.reply, c.sent) + '</b>　面談希望 <b>' + fmt(c.cl) + '</b>件　一次面談 <b>' + fmt(c.first) + '</b>件　成約 <b>' + fmt(c.deal) + '</b>件'
-      : (S.period === 'all' ? 'まだ送信の記録がありません。送ったらリストの「メッセージ」をA〜Fにすると、ここに出ます。' : 'この期間の送信はまだありません');
+      : (S.period === 'all' ? 'まだ送信の記録がありません。送ったらリストの「メッセージ」をA〜Fにすると、ここに出ます。' : (S.period === curMonth() ? '今月の送信はまだありません' : 'この月の送信はありません'));
     $('route').innerHTML = STAGES.map(function (s, i) {
       var v = c[s.key], prev = i ? c[STAGES[i - 1].key] : null;
       var rate = i ? pct(v, prev, 0) : '';
@@ -926,6 +950,8 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
     $('cmpScope').textContent = periodLabel();
     var me = count(myRows), tm = count(allRows);
     // 1人あたり：送った人の数で割る／1日あたり：人×送った日の数で割る
+    // 送った数・1日あたりは、その月に送った行だけで数える（面談予約だけがその月の行は除く）
+    myRows = myRows.filter(sentIn); allRows = allRows.filter(sentIn);
     var ppl = {}, pd = {}, md = {};
     allRows.forEach(function (r) { ppl[r.key] = 1; if (r.date) pd[r.key + '|' + r.date] = 1; });
     myRows.forEach(function (r) { if (r.date) md[r.date] = 1; });
@@ -1072,8 +1098,12 @@ body.solo section[aria-labelledby="ctbH"], body.solo section[aria-labelledby="cm
   }
 
   function render() {
-    Array.prototype.forEach.call($('segPeriod').children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === S.period)); });
     var my = S.rows.filter(mine);
+    var ml = monthList(my);
+    if (S.period !== 'all' && ml.list.indexOf(S.period) < 0) S.period = curMonth();
+    $('segPeriod').innerHTML = ml.list.map(function (m) {
+      return '<button type="button" data-v="' + m + '" aria-pressed="' + (m === S.period) + '">' + (ml.multiYear ? m.slice(2, 4) + '年' : '') + monthJa(m) + '</button>';
+    }).join('') + '<button type="button" data-v="all" aria-pressed="' + (S.period === 'all') + '">全期間</button>';
     var mySent = my.filter(function (r) { return r.sent && inPeriod(r); });
     var allSent = S.rows.filter(function (r) { return r.sent && inPeriod(r); });
     renderKV(count(mySent));
